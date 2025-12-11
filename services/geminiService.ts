@@ -3,7 +3,7 @@ import { AppState } from "../types";
 
 export const getGamificationAdvice = async (state: AppState): Promise<string> => {
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+    const ai = new GoogleGenAI({ apiKey: (import.meta as any).env.VITE_GEMINI_API_KEY });
     
     // Prepare a summary of the financial situation for the AI
     const totalSavings = state.accounts.reduce((acc, a) => a.type === 'INVESTMENT' ? acc + a.balance : acc, 0);
