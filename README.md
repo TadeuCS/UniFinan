@@ -1,11 +1,46 @@
-<div align="center">
+# Família Finanças 💰
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Bem-vindo ao **Família Finanças**, uma aplicação web progressiva (PWA) focada em ajudar casais a organizarem sua vida financeira através de cooperação, gamificação e inteligência artificial.
 
-  <h1>Built with AI Studio</h2>
+## 📚 Documentação do Projeto
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+Para entender profundamente como o projeto funciona e para onde ele vai, consulte os documentos de referência:
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+*   **[Changelog](./changelog.md)**: Histórico completo de funcionalidades e versões.
+*   **[Arquitetura](./architecture.md)**: Detalhes técnicos, stack, estrutura de pastas e fluxo de dados.
+*   **[Constituição](./constitutional.md)**: Visão de produto, missão e regras de design.
 
-</div>
+## 🚀 Funcionalidades Principais
+
+*   **Dashboard Intuitivo**: Visão clara de saldo atual vs. saldo projetado.
+*   **Gestão de Cartões Inteligente**: Controle de faturas, limites e pagamentos integrados.
+*   **Gamificação (Financial Bonding)**: Ganhe XP, suba de nível e mantenha streaks de economia.
+*   **Consultor IA (Gemini)**: Receba sugestões de recompensas reais baseadas na sua economia semanal.
+*   **Metas Compartilhadas**: Acompanhe o progresso de sonhos em comum (viagens, casa, carro).
+
+## 🛠️ Instalação e Execução
+
+Este projeto utiliza React + Vite.
+
+1.  **Clone o repositório**
+2.  **Instale as dependências** (se houver `package.json`, caso contrário, o ambiente WebContainer já gerencia):
+    ```bash
+    npm install
+    ```
+3.  **Configuração de Variáveis de Ambiente**:
+    *   Crie um arquivo `.env` na raiz.
+    *   Copie o conteúdo de `.env.example`.
+    *   Insira sua chave de API do Google Gemini.
+4.  **Rodar o projeto**:
+    ```bash
+    npm run dev
+    ```
+
+## 🔮 Roadmap (Próximos Passos)
+
+1.  Substituir o `localStorage` pelo **Supabase** para persistência real na nuvem.
+2.  Implementar autenticação de usuários (Login Google/Apple).
+3.  Desenvolver modo PWA instalável com Service Workers.
+
+---
+*Desenvolvido com foco em usabilidade, beleza e código limpo (SOLID/Clean Code).*
