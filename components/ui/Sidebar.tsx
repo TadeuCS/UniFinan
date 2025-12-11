@@ -1,69 +1,84 @@
-import React from 'react';
-import { NavLink } from 'react-router-dom';
-import { useApp } from '../../context/AppContext';
-import { Icon } from './Icon';
-import { Button } from './Button';
+import React from 'react'
+import { NavLink } from 'react-router-dom'
+import { useApp } from '../../context/AppContext'
+import { Icon } from './Icon'
+import { Button } from './Button'
 
 interface SidebarProps {
-  isOpen: boolean;
-  onClose: () => void;
+  isOpen: boolean
+  onClose: () => void
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
-  const { user, logout, shareApp } = useApp();
+const MenuItem: React.FC<{
+  to: string
+  icon: string
+  label: string
+  comingSoon?: boolean
+  onClose: () => void
+}> = ({ to, icon, label, comingSoon, onClose }) => (
+  <NavLink
+    to={to}
+    onClick={onClose}
+    className={({ isActive }) => `
+          flex items-center gap-3 p-3 rounded-xl transition-all mb-1
+          ${isActive ? 'bg-emerald-50 text-emerald-700 font-bold' : 'text-slate-600 hover:bg-slate-50'}
+      `}
+  >
+    <Icon name={icon} size={20} className={comingSoon ? 'opacity-50' : ''} />
+    <span className="flex-1 text-sm">{label}</span>
+    {comingSoon && (
+      <span className="text-[10px] bg-slate-100 text-slate-400 px-1.5 rounded font-medium">
+        Em breve
+      </span>
+    )}
+  </NavLink>
+)
 
-  if (!isOpen) return null;
+const ActionItem: React.FC<{
+  icon: string
+  label: string
+  onClick: () => void
+  colorClass?: string
+}> = ({ icon, label, onClick, colorClass = 'text-slate-600 hover:bg-slate-50' }) => (
+  <button
+    onClick={onClick}
+    className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all mb-1 text-left ${colorClass}`}
+  >
+    <Icon name={icon} size={20} />
+    <span className="flex-1 text-sm">{label}</span>
+  </button>
+)
+
+export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
+  const { user, logout, shareApp } = useApp()
+
+  if (!isOpen) return null
 
   const handleShare = async () => {
-    const url = shareApp();
+    const url = shareApp()
     const shareData = {
       title: 'UniFinan',
       text: 'Organize as finanças da sua família com este app incrível!',
       url: url,
-    };
+    }
 
     try {
       if (navigator.share) {
-        await navigator.share(shareData);
+        await navigator.share(shareData)
       } else {
-        await navigator.clipboard.writeText(url);
-        alert('Link copiado para a área de transferência!');
+        await navigator.clipboard.writeText(url)
+        alert('Link copiado para a área de transferência!')
       }
     } catch (err) {
-      console.error('Error sharing:', err);
+      console.error('Error sharing:', err)
     }
-    onClose();
-  };
-
-  const MenuItem: React.FC<{ to: string; icon: string; label: string; comingSoon?: boolean }> = ({ to, icon, label, comingSoon }) => (
-    <NavLink 
-        to={to} 
-        onClick={onClose}
-        className={({ isActive }) => `
-            flex items-center gap-3 p-3 rounded-xl transition-all mb-1
-            ${isActive ? 'bg-emerald-50 text-emerald-700 font-bold' : 'text-slate-600 hover:bg-slate-50'}
-        `}
-    >
-        <Icon name={icon} size={20} className={comingSoon ? 'opacity-50' : ''} />
-        <span className="flex-1 text-sm">{label}</span>
-        {comingSoon && <span className="text-[10px] bg-slate-100 text-slate-400 px-1.5 rounded font-medium">Em breve</span>}
-    </NavLink>
-  );
-
-  const ActionItem: React.FC<{ icon: string; label: string; onClick: () => void; colorClass?: string }> = ({ icon, label, onClick, colorClass = "text-slate-600 hover:bg-slate-50" }) => (
-    <button 
-        onClick={onClick}
-        className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all mb-1 text-left ${colorClass}`}
-    >
-        <Icon name={icon} size={20} />
-        <span className="flex-1 text-sm">{label}</span>
-    </button>
-  );
+    onClose()
+  }
 
   return (
     <>
       {/* Backdrop */}
-      <div 
+      <div
         className="fixed inset-0 bg-slate-900/60 z-40 transition-opacity backdrop-blur-sm"
         onClick={onClose}
       />
@@ -72,65 +87,106 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
       <div className="fixed inset-y-0 left-0 w-[85%] max-w-xs bg-white z-50 shadow-2xl flex flex-col animate-slide-in-left overflow-y-auto no-scrollbar">
         {/* Header Profile */}
         <div className="bg-emerald-600 p-6 pt-12 pb-8 text-white relative overflow-hidden flex flex-col justify-end min-h-[160px]">
-             {/* Decor */}
-             <div className="absolute top-[-40px] right-[-40px] w-40 h-40 bg-white/10 rounded-full z-0 pointer-events-none"></div>
-             
-             {user && (
-                 <div className="relative z-10 flex flex-col gap-3">
-                     <div className="bg-white/20 w-fit p-1 rounded-full backdrop-blur-sm">
-                        <img src={user.avatar} alt={user.name} className="w-16 h-16 rounded-full border-2 border-white shadow-md" />
-                     </div>
-                     <div className="overflow-hidden">
-                         <p className="font-bold text-xl truncate leading-tight">{user.name}</p>
-                         <p className="text-xs opacity-80 truncate">{user.email}</p>
-                     </div>
-                 </div>
-             )}
+          {/* Decor */}
+          <div className="absolute top-[-40px] right-[-40px] w-40 h-40 bg-white/10 rounded-full z-0 pointer-events-none"></div>
+
+          {user && (
+            <div className="relative z-10 flex flex-col gap-3">
+              <div className="bg-white/20 w-fit p-1 rounded-full backdrop-blur-sm">
+                <img
+                  src={user.avatar}
+                  alt={user.name}
+                  className="w-16 h-16 rounded-full border-2 border-white shadow-md"
+                />
+              </div>
+              <div className="overflow-hidden">
+                <p className="font-bold text-xl truncate leading-tight">{user.name}</p>
+                <p className="text-xs opacity-80 truncate">{user.email}</p>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex-1 p-4 space-y-6">
-            
-            {/* SECTION 1: MAIN */}
-            <div>
-                <p className="px-3 text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">Principal</p>
-                <MenuItem to="/" icon="dashboard" label="Visão Geral" />
-                <MenuItem to="/transactions" icon="receipt_long" label="Extrato Completo" />
-            </div>
+          {/* SECTION 1: MAIN */}
+          <div>
+            <p className="px-3 text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">
+              Principal
+            </p>
+            <MenuItem to="/" icon="dashboard" label="Visão Geral" onClose={onClose} />
+            <MenuItem
+              to="/transactions"
+              icon="receipt_long"
+              label="Extrato Completo"
+              onClose={onClose}
+            />
+          </div>
 
-            {/* SECTION 2: MANAGEMENT */}
-            <div>
-                <p className="px-3 text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">Gerenciamento</p>
-                <MenuItem to="/members" icon="group" label="Membros da Família" />
-                <MenuItem to="/accounts" icon="account_balance" label="Contas Bancárias" />
-                <MenuItem to="/cards" icon="credit_card" label="Cartões de Crédito" />
-                <MenuItem to="/categories" icon="category" label="Categorias" />
-                <MenuItem to="/goals" icon="flag" label="Sonhos & Objetivos" />
-                <MenuItem to="/budgets" icon="account_balance_wallet" label="Orçamentos" />
-            </div>
+          {/* SECTION 2: MANAGEMENT */}
+          <div>
+            <p className="px-3 text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">
+              Gerenciamento
+            </p>
+            <MenuItem onClose={onClose} to="/members" icon="group" label="Membros da Família" />
+            <MenuItem
+              onClose={onClose}
+              to="/accounts"
+              icon="account_balance"
+              label="Contas Bancárias"
+            />
+            <MenuItem onClose={onClose} to="/cards" icon="credit_card" label="Cartões de Crédito" />
+            <MenuItem onClose={onClose} to="/categories" icon="category" label="Categorias" />
+            <MenuItem onClose={onClose} to="/goals" icon="flag" label="Sonhos & Objetivos" />
+            <MenuItem
+              onClose={onClose}
+              to="/budgets"
+              icon="account_balance_wallet"
+              label="Orçamentos"
+            />
+          </div>
 
-            {/* SECTION 3: ANALYSIS */}
-            <div>
-                <p className="px-3 text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">Análise</p>
-                <MenuItem to="/reports" icon="bar_chart" label="Relatórios" />
-                <MenuItem to="/gamification" icon="trophy" label="Financial Bonding" />
-            </div>
+          {/* SECTION 3: ANALYSIS */}
+          <div>
+            <p className="px-3 text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">
+              Análise
+            </p>
+            <MenuItem onClose={onClose} to="/reports" icon="bar_chart" label="Relatórios" />
+            <MenuItem
+              onClose={onClose}
+              to="/gamification"
+              icon="trophy"
+              label="Financial Bonding"
+            />
+          </div>
 
-            {/* SECTION 4: SYSTEM */}
-            <div>
-                <p className="px-3 text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">Sistema</p>
-                <MenuItem to="/settings" icon="settings" label="Configurações" />
-                <ActionItem icon="share" label="Indicar para Amigo" onClick={handleShare} colorClass="text-indigo-600 hover:bg-indigo-50 font-medium" />
-            </div>
+          {/* SECTION 4: SYSTEM */}
+          <div>
+            <p className="px-3 text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">
+              Sistema
+            </p>
+            <MenuItem onClose={onClose} to="/settings" icon="settings" label="Configurações" />
+            <ActionItem
+              icon="share"
+              label="Indicar para Amigo"
+              onClick={handleShare}
+              colorClass="text-indigo-600 hover:bg-indigo-50 font-medium"
+            />
+          </div>
         </div>
 
         {/* Footer Logout */}
         <div className="p-4 border-t border-slate-100">
-             <Button variant="ghost" fullWidth onClick={logout} className="text-red-500 hover:bg-red-50 hover:text-red-600 justify-start px-3">
-                  <Icon name="logout" size={20} />
-                  Sair da Conta
-             </Button>
+          <Button
+            variant="ghost"
+            fullWidth
+            onClick={logout}
+            className="text-red-500 hover:bg-red-50 hover:text-red-600 justify-start px-3"
+          >
+            <Icon name="logout" size={20} />
+            Sair da Conta
+          </Button>
         </div>
       </div>
     </>
-  );
-};
+  )
+}
