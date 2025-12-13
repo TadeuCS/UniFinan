@@ -30,13 +30,14 @@ Migração bem-sucedida do UniFinan de uma arquitetura flat (estrutura plana) pa
 - [x] Barrel exports criados em todos os módulos
 - [x] Regras de importação FSD respeitadas
 
-### ✅ Migração de Código
+### Migração de Código
 - [x] 4 componentes UI migrados para `@shared/ui/`
 - [x] 13 páginas migradas para `@pages/`
 - [x] 3 widgets migrados para `@widgets/dashboard/`
 - [x] 2 layouts migrados para `@app/layouts/`
 - [x] Context refatorado para `@app/providers/AppProvider.tsx`
-- [x] Services, utils, hooks e types organizados em `@shared/`
+- [x] 5 services migrados para `@shared/api/` (belvo, database, gemini, notification, openAI)
+- [x] Utils, hooks e types organizados em `@shared/`
 
 ### ✅ Configuração e Ferramentas
 - [x] TypeScript configurado com path mappings
