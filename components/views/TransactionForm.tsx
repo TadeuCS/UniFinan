@@ -1,37 +1,15 @@
-import React, { useState, useEffect } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { useApp } from '../../context/AppContext'
-import { Button } from '../ui/Button'
-import { Icon } from '../ui/Icon'
-import { Modal } from '../ui/Modal'
-import { RecurrenceFrequency, TransactionType, TransactionOptions } from '../../types'
 
-// Predefined assets for new categories
-const AVAILABLE_ICONS = [
-  'restaurant',
-  'home',
-  'directions_car',
-  'attractions',
-  'payments',
-  'trending_up',
-  'shopping_bag',
-  'medical_services',
-  'school',
-  'pets',
-  'fitness_center',
-  'work',
-  'savings',
-  'flight',
-  'build',
-  'child_care',
-  'local_bar',
-  'movie',
-  'sports_esports',
-  'wifi',
-  'local_grocery_store',
-  'coffee',
-]
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useApp } from '../../context/AppContext';
+import { Button } from '../ui/Button';
+import { Icon } from '../ui/Icon';
+import { Modal } from '../ui/Modal';
+import { RecurrenceFrequency, TransactionType, TransactionOptions } from '../../types';
+import { analyzeReceiptImage } from '../../services/geminiService';
 
+// Predefined assets
+const AVAILABLE_ICONS = ['restaurant', 'home', 'directions_car', 'attractions', 'payments', 'trending_up', 'shopping_bag', 'medical_services', 'school', 'pets', 'fitness_center', 'work', 'savings', 'flight', 'build', 'child_care', 'local_bar', 'movie', 'sports_esports', 'wifi', 'local_grocery_store', 'coffee'];
 const AVAILABLE_COLORS = [
   { name: 'Laranja', class: 'bg-orange-100 text-orange-600' },
   { name: 'Azul', class: 'bg-blue-100 text-blue-600' },
@@ -39,777 +17,408 @@ const AVAILABLE_COLORS = [
   { name: 'Roxo', class: 'bg-purple-100 text-purple-600' },
   { name: 'Rosa', class: 'bg-pink-100 text-pink-600' },
   { name: 'Cinza', class: 'bg-zinc-100 text-zinc-600' },
-  { name: 'Ciano', class: 'bg-cyan-100 text-cyan-600' },
-  { name: 'Vermelho', class: 'bg-red-100 text-red-600' },
-]
+];
 
 export const TransactionForm: React.FC = () => {
-  const navigate = useNavigate()
-  const { id } = useParams<{ id: string }>() // Get ID for edit mode
-  const {
-    addTransaction,
-    updateTransaction,
-    addTransfer,
-    addCategory,
-    categories,
-    accounts,
-    creditCards,
-    transactions,
-  } = useApp()
+  const navigate = useNavigate();
+  const { id } = useParams<{ id: string }>(); 
+  const [searchParams] = useSearchParams();
+  const { addTransaction, updateTransaction, addTransfer, addCategory, categories, accounts, creditCards, transactions, settings } = useApp();
+  
+  const [type, setType] = useState<TransactionType>('EXPENSE');
+  const [amount, setAmount] = useState('');
+  const [description, setDescription] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [isCompleted, setIsCompleted] = useState(true); 
+  
+  const [paymentMethod, setPaymentMethod] = useState<'ACCOUNT' | 'CREDIT_CARD'>('ACCOUNT');
+  const [accountId, setAccountId] = useState(accounts[0]?.id || '');
+  const [creditCardId, setCreditCardId] = useState(creditCards?.[0]?.id || '');
+  const [toAccountId, setToAccountId] = useState(accounts.length > 1 ? accounts[1].id : '');
+  
+  // Advanced Options Toggle
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
-  const [type, setType] = useState<TransactionType>('EXPENSE')
-  const [amount, setAmount] = useState('')
-  const [description, setDescription] = useState('')
-  const [categoryId, setCategoryId] = useState('')
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0])
-  const [isCompleted, setIsCompleted] = useState(true)
+  // Recurrence
+  const [isRecurringMode, setIsRecurringMode] = useState(false);
+  const [recurrenceType, setRecurrenceType] = useState<'RECURRING' | 'INSTALLMENT'>('INSTALLMENT');
+  const [frequency, setFrequency] = useState<RecurrenceFrequency>('MONTHLY');
+  const [occurrences, setOccurrences] = useState(2); 
 
-  // Payment Method Selection
-  const [paymentMethod, setPaymentMethod] = useState<'ACCOUNT' | 'CREDIT_CARD'>('ACCOUNT')
-  const [accountId, setAccountId] = useState(accounts[0]?.id || '')
-  const [creditCardId, setCreditCardId] = useState(creditCards?.[0]?.id || '')
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  
+  // AI Scan
+  const [isScanning, setIsScanning] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Transfer destination
-  const [toAccountId, setToAccountId] = useState(accounts.length > 1 ? accounts[1].id : '')
-
-  // Recurrence & Installment State
-  const [isRecurringMode, setIsRecurringMode] = useState(false)
-  const [recurrenceType, setRecurrenceType] = useState<'RECURRING' | 'INSTALLMENT'>('INSTALLMENT')
-  const [frequency, setFrequency] = useState<RecurrenceFrequency>('MONTHLY')
-  const [isInfinite, setIsInfinite] = useState(true)
-  const [occurrences, setOccurrences] = useState(2)
-  const [currentInstallment, setCurrentInstallment] = useState(1)
-
-  // Category Creation Modal
-  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false)
-  const [newCatName, setNewCatName] = useState('')
-  const [newCatIcon, setNewCatIcon] = useState(AVAILABLE_ICONS[0])
-  const [newCatColor, setNewCatColor] = useState(AVAILABLE_COLORS[0].class)
-  const [newCatBudget, setNewCatBudget] = useState('')
-
-  // Validation Error State
-  const [error, setError] = useState<string | null>(null)
-
-  // Load Transaction Data for Editing
+  // --- Initialization ---
   useEffect(() => {
+    // Check URL params for quick actions
+    const urlType = searchParams.get('type');
+    const urlScan = searchParams.get('scan');
+
+    if (urlType) setType(urlType as TransactionType);
+    if (urlScan === 'true') fileInputRef.current?.click();
+
+    // Edit Mode
     if (id) {
-      const tx = transactions.find((t) => t.id === id)
+      const tx = transactions.find(t => t.id === id);
       if (tx) {
-        setAmount(tx.amount.toString())
-        setDescription(tx.description)
-        setDate(new Date(tx.date).toISOString().split('T')[0])
-        setType(tx.type)
-        setCategoryId(tx.categoryId)
-        setIsCompleted(tx.status === 'COMPLETED')
+        setAmount(tx.amount.toString());
+        setDescription(tx.description);
+        setDate(new Date(tx.date).toISOString().split('T')[0]);
+        setType(tx.type);
+        setCategoryId(tx.categoryId);
+        setIsCompleted(tx.status === 'COMPLETED');
 
         if (tx.creditCardId) {
-          setPaymentMethod('CREDIT_CARD')
-          setCreditCardId(tx.creditCardId)
-          // Assuming Expense for Credit Card
-          setType('EXPENSE')
+          setPaymentMethod('CREDIT_CARD');
+          setCreditCardId(tx.creditCardId);
+          setType('EXPENSE');
         } else {
-          setPaymentMethod('ACCOUNT')
-          setAccountId(tx.accountId)
-
-          // Handle Transfer Logic logic restoration
-          if (tx.type === 'TRANSFER') {
-            // Note: Transfer logic in simplified app might be tricky to reverse perfectly
-            // because it creates 2 transactions.
-            // For now, editing a Transfer might just edit the source side.
-          }
+          setPaymentMethod('ACCOUNT');
+          setAccountId(tx.accountId);
         }
-
-        if (tx.isRecurring) {
-          setIsRecurringMode(true)
-          setRecurrenceType(tx.installmentTotal ? 'INSTALLMENT' : 'RECURRING')
-          if (tx.installmentTotal) {
-            setOccurrences(tx.installmentTotal)
-            setCurrentInstallment(tx.installmentCurrent || 1)
-          }
-          if (tx.frequency) setFrequency(tx.frequency)
-        }
-      } else {
-        navigate('/')
       }
     }
-  }, [id, transactions, navigate])
+  }, [id, searchParams, transactions]);
 
+  // Ensure credit card forces expense type
   useEffect(() => {
-    // Set default destination for transfer if needed
-    if (accounts.length > 1 && !toAccountId && id === undefined) {
-      setToAccountId(accounts.find((a) => a.id !== accountId)?.id || '')
-    }
-  }, [accounts, accountId, toAccountId, id])
+    if (paymentMethod === 'CREDIT_CARD') setType('EXPENSE');
+  }, [paymentMethod]);
 
-  // Logic to auto-uncheck "Paid" if date is in future (only for new entries)
-  useEffect(() => {
-    if (!id) {
-      const selectedDate = new Date(date)
-      const today = new Date()
-      selectedDate.setHours(0, 0, 0, 0)
-      today.setHours(0, 0, 0, 0)
-      if (selectedDate > today) {
-        setIsCompleted(false)
-      }
-    }
-  }, [date, id])
-
-  // Clear error when inputs change
-  useEffect(() => {
-    setError(null)
-  }, [amount, accountId, type, paymentMethod])
-
-  // If Credit Card is selected, type must be Expense
-  useEffect(() => {
-    if (paymentMethod === 'CREDIT_CARD') {
-      setType('EXPENSE')
-    }
-  }, [paymentMethod])
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      setIsScanning(true);
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+          const base64 = (reader.result as string).split(',')[1];
+          const result = await analyzeReceiptImage(base64);
+          if (result) {
+             if (result.amount) setAmount(result.amount.toString());
+             if (result.date) setDate(result.date);
+             if (result.description) setDescription(result.description);
+             if (result.categoryGuess) {
+                 const cat = categories.find(c => c.name.toLowerCase().includes(result.categoryGuess.toLowerCase()));
+                 if (cat) setCategoryId(cat.id);
+             }
+          } else {
+             alert('Não foi possível ler a nota.');
+          }
+          setIsScanning(false);
+      };
+      reader.readAsDataURL(file);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!amount) return
-    if (paymentMethod === 'ACCOUNT' && !accountId) return
-    if (paymentMethod === 'CREDIT_CARD' && !creditCardId) return
+    e.preventDefault();
+    if (!amount) return;
 
-    // --- BALANCE VALIDATION ---
-    // Only validate for new transactions (not edits) to prevent blocking corrections
-    // Only validate for Expenses or Transfers using Account balance
-    if (
-      !id &&
-      paymentMethod === 'ACCOUNT' &&
-      (type === 'EXPENSE' || type === 'TRANSFER') &&
-      isCompleted
-    ) {
-      const selectedAcc = accounts.find((a) => a.id === accountId)
-      const value = parseFloat(amount)
+    const valAmount = parseFloat(amount);
+    const formattedDate = new Date(date).toISOString();
+    const isCredit = paymentMethod === 'CREDIT_CARD';
+    const finalAccountId = isCredit ? (creditCards.find(c => c.id === creditCardId)?.linkedAccountId || '') : accountId;
 
-      if (selectedAcc && value > selectedAcc.balance) {
-        setError(
-          `Saldo insuficiente! Disponível em ${selectedAcc.name}: R$ ${selectedAcc.balance.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
-        )
-        return
-      }
-    }
-
-    const formattedDate = new Date(date).toISOString()
-    const isCredit = paymentMethod === 'CREDIT_CARD'
-    const finalAccountId = isCredit
-      ? creditCards.find((c) => c.id === creditCardId)?.linkedAccountId || ''
-      : accountId
-
-    if (id) {
-      // --- UPDATE MODE ---
-      const txToUpdate = transactions.find((t) => t.id === id)
-      if (!txToUpdate) return
-
-      if (type === 'TRANSFER') {
-        // Editing transfers complex in this simplified model, treating as basic update
-        alert(
-          'Edição completa de transferência não suportada nesta versão. Delete e crie novamente.'
-        )
-        return
-      }
-
-      updateTransaction({
-        ...txToUpdate,
-        description,
-        amount: parseFloat(amount),
+    const transactionData = {
+        description: description || (type === 'INCOME' ? 'Receita' : 'Despesa'),
+        amount: valAmount,
         date: formattedDate,
         categoryId,
         accountId: finalAccountId,
         creditCardId: isCredit ? creditCardId : undefined,
-        status: isCompleted ? 'COMPLETED' : 'PENDING',
-      })
+        status: isCompleted ? 'COMPLETED' : 'PENDING'
+    };
+
+    if (id) {
+      const txToUpdate = transactions.find(t => t.id === id);
+      if (txToUpdate) updateTransaction({ ...txToUpdate, ...transactionData as any });
     } else {
-      // --- CREATE MODE ---
       const transactionOptions: TransactionOptions = {
-        recurrence: isRecurringMode
-          ? {
-              enabled: true,
-              type: recurrenceType,
-              frequency,
-              occurrences:
-                recurrenceType === 'INSTALLMENT'
-                  ? occurrences
-                  : isInfinite
-                    ? undefined
-                    : occurrences,
-              isInfinite: recurrenceType === 'RECURRING' ? isInfinite : false,
-              currentInstallment: recurrenceType === 'INSTALLMENT' ? currentInstallment : undefined,
-            }
-          : undefined,
-        initialStatus: isCompleted ? 'COMPLETED' : 'PENDING',
-      }
+        recurrence: isRecurringMode ? {
+          enabled: true, type: recurrenceType, frequency,
+          occurrences: recurrenceType === 'INSTALLMENT' ? occurrences : undefined,
+          isInfinite: recurrenceType === 'RECURRING',
+        } : undefined,
+        initialStatus: isCompleted ? 'COMPLETED' : 'PENDING'
+      };
 
       if (type === 'TRANSFER') {
-        if (!toAccountId || accountId === toAccountId) {
-          alert('Selecione uma conta de destino diferente da origem.')
-          return
-        }
-        addTransfer(
-          accountId,
-          toAccountId,
-          parseFloat(amount),
-          description,
-          formattedDate,
-          transactionOptions
-        )
+        addTransfer(accountId, toAccountId, valAmount, description, formattedDate, transactionOptions);
       } else {
-        if (!categoryId) return
-        addTransaction(
-          {
-            description,
-            amount: parseFloat(amount),
-            type,
-            categoryId,
-            accountId: finalAccountId,
-            creditCardId: isCredit ? creditCardId : undefined,
-            date: formattedDate,
-          },
-          transactionOptions
-        )
+        addTransaction({ ...transactionData, type } as any, transactionOptions);
       }
     }
+    navigate('/');
+  };
 
-    navigate('/')
-  }
-
-  const handleCreateCategory = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newCatName) return
-
-    // Use the current form Type (Expense/Income) for the new category
-    addCategory({
-      name: newCatName,
-      icon: newCatIcon,
-      color: newCatColor,
-      type: type as 'INCOME' | 'EXPENSE',
-      budgetLimit: type === 'EXPENSE' && newCatBudget ? parseFloat(newCatBudget) : undefined,
-    })
-
-    // Reset Form
-    setNewCatName('')
-    setNewCatIcon(AVAILABLE_ICONS[0])
-    setNewCatBudget('')
-    setIsCategoryModalOpen(false)
-  }
-
-  const selectedAccount = accounts.find((a) => a.id === accountId)
-  const selectedCard = creditCards.find((c) => c.id === creditCardId)
+  // Helper styles
+  const getHeaderColor = () => {
+      if (type === 'EXPENSE') return 'bg-red-500';
+      if (type === 'INCOME') return 'bg-emerald-500';
+      return 'bg-blue-500';
+  };
 
   return (
-    <div className="pb-20 animate-fade-in relative">
-      <div className="flex items-center gap-4 mb-6">
-        <button
-          onClick={() => navigate(-1)}
-          className="p-2 rounded-full hover:bg-slate-100 transition-colors"
-        >
-          <Icon name="arrow_back" className="text-slate-600" />
-        </button>
-        <h2 className="text-xl font-bold text-slate-800">
-          {id ? 'Editar Lançamento' : 'Nova Transação'}
-        </h2>
-      </div>
-
-      <div className="flex gap-2 mb-6 bg-slate-100 p-1 rounded-2xl">
-        {(['EXPENSE', 'INCOME', 'TRANSFER'] as const).map((t) => (
-          <button
-            key={t}
-            onClick={() => setType(t)}
-            disabled={Boolean(
-              (paymentMethod === 'CREDIT_CARD' && t !== 'EXPENSE') || (id && type !== t)
-            )} // Lock type in edit mode or credit card
-            className={`flex-1 py-3 text-sm font-bold rounded-xl transition-all ${
-              type === t
-                ? t === 'EXPENSE'
-                  ? 'bg-red-500 text-white shadow-md'
-                  : t === 'INCOME'
-                    ? 'bg-emerald-500 text-white shadow-md'
-                    : 'bg-blue-500 text-white shadow-md'
-                : 'text-slate-500 hover:bg-white/50 disabled:opacity-30'
-            }`}
-          >
-            {t === 'EXPENSE' ? 'Despesa' : t === 'INCOME' ? 'Receita' : 'Transf.'}
-          </button>
-        ))}
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Value Input */}
-        <div>
-          <label className="block text-xs font-bold text-slate-500 uppercase mb-2 pl-2">
-            Valor Total
-          </label>
-          <div className="relative">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">
-              R$
-            </span>
-            <input
-              type="number"
-              step="0.01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="w-full bg-white border border-slate-200 rounded-2xl py-4 pl-12 pr-4 text-2xl font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500"
-              placeholder="0,00"
-              required
-            />
-          </div>
-        </div>
-
-        {/* Date Input */}
-        <div>
-          <label className="block text-xs font-bold text-slate-500 uppercase mb-2 pl-2">Data</label>
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="w-full bg-white border border-slate-200 rounded-2xl py-4 px-4 text-slate-800"
-            required
-          />
-        </div>
-
-        {/* Status Checkbox (Only show for Standard Accounts or Income) */}
-        {paymentMethod === 'ACCOUNT' && (
-          <div
-            onClick={() => setIsCompleted(!isCompleted)}
-            className={`p-4 rounded-2xl flex items-center gap-3 transition-all cursor-pointer border ${isCompleted ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}
-          >
-            <div
-              className={`w-6 h-6 rounded-lg flex items-center justify-center transition-colors ${isCompleted ? 'bg-emerald-500 text-white' : 'bg-white border border-slate-300'}`}
-            >
-              {isCompleted && <Icon name="check" size={16} />}
-            </div>
-            <div>
-              <span
-                className={`block font-bold text-sm ${isCompleted ? 'text-emerald-700' : 'text-slate-500'}`}
-              >
-                {isCompleted
-                  ? type === 'INCOME'
-                    ? 'Recebido'
-                    : 'Pago'
-                  : type === 'INCOME'
-                    ? 'A Receber'
-                    : 'A Pagar'}
-              </span>
-              <span className="text-xs text-slate-400">
-                {isCompleted ? 'O valor será contabilizado no saldo.' : 'O valor ficará pendente.'}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* Description */}
-        <div>
-          <label className="block text-xs font-bold text-slate-500 uppercase mb-2 pl-2">
-            Descrição
-          </label>
-          <input
-            type="text"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="w-full bg-white border border-slate-200 rounded-2xl py-4 px-4 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500"
-            placeholder="Ex: Compras"
-            required
-          />
-        </div>
-
-        {/* Recurrence Toggle Section - Locked in Edit Mode for Simplicity */}
-        {!id && (
-          <div className="bg-slate-50 p-4 rounded-3xl border border-slate-100">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <div
-                  className={`p-2 rounded-xl ${isRecurringMode ? 'bg-indigo-100 text-indigo-600' : 'bg-slate-200 text-slate-400'}`}
-                >
-                  <Icon name={isRecurringMode ? 'repeat_on' : 'repeat'} size={20} />
-                </div>
-                <div>
-                  <span className="block font-bold text-slate-700 text-sm">Repetir Transação?</span>
-                  <span className="text-[10px] text-slate-400">Parcelamento ou Assinatura</span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsRecurringMode(!isRecurringMode)}
-                className={`w-12 h-7 rounded-full p-1 transition-colors duration-300 ${isRecurringMode ? 'bg-primary-600' : 'bg-slate-300'}`}
-              >
-                <div
-                  className={`w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-300 ${isRecurringMode ? 'translate-x-5' : ''}`}
-                />
+    <div className="pb-32 bg-white dark:bg-slate-950 min-h-screen flex flex-col">
+      {/* --- HERO HEADER (Amount) --- */}
+      <div className={`${getHeaderColor()} text-white p-6 pb-12 rounded-b-[2.5rem] shadow-lg relative transition-colors duration-300`}>
+          <div className="flex justify-between items-center mb-6">
+              <button onClick={() => navigate(-1)} className="p-2 bg-white/20 rounded-full hover:bg-white/30 backdrop-blur-sm transition-colors">
+                  <Icon name="arrow_back" size={24} />
               </button>
-            </div>
-            {isRecurringMode && (
-              <div className="animate-fade-in space-y-4 pt-2 border-t border-slate-200">
-                <div className="flex bg-slate-200 p-1 rounded-xl">
-                  <button
-                    type="button"
-                    onClick={() => setRecurrenceType('INSTALLMENT')}
-                    className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${recurrenceType === 'INSTALLMENT' ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'}`}
-                  >
-                    Parcelado (x Vezes)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRecurrenceType('RECURRING')}
-                    className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${recurrenceType === 'RECURRING' ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'}`}
-                  >
-                    Fixo (Assinatura)
-                  </button>
-                </div>
-                {recurrenceType === 'INSTALLMENT' && (
+              
+              <div className="flex bg-black/20 p-1 rounded-xl backdrop-blur-sm">
+                  {(['EXPENSE', 'INCOME', 'TRANSFER'] as const).map(t => (
+                      <button 
+                        key={t} 
+                        onClick={() => setType(t)}
+                        disabled={paymentMethod === 'CREDIT_CARD' && t !== 'EXPENSE'}
+                        className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${type === t ? 'bg-white text-slate-800 shadow-sm' : 'text-white/70 hover:text-white'}`}
+                      >
+                          {t === 'EXPENSE' ? 'Despesa' : t === 'INCOME' ? 'Receita' : 'Transf.'}
+                      </button>
+                  ))}
+              </div>
+
+              <button onClick={() => fileInputRef.current?.click()} className="p-2 bg-white/20 rounded-full hover:bg-white/30 backdrop-blur-sm transition-colors">
+                  <Icon name={isScanning ? "hourglass_empty" : "qr_code_scanner"} size={24} />
+              </button>
+              <input ref={fileInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleFileChange} />
+          </div>
+
+          <div className="flex flex-col items-center justify-center mt-2">
+              <p className="text-white/80 text-sm font-medium mb-1">Valor da Transação</p>
+              <div className="relative flex items-center justify-center w-full">
+                  <span className="text-3xl font-bold text-white/60 mr-2">R$</span>
+                  <input 
+                      type="number" 
+                      value={amount}
+                      onChange={e => setAmount(e.target.value)}
+                      placeholder="0,00"
+                      autoFocus
+                      className="bg-transparent text-center text-5xl font-bold text-white placeholder:text-white/40 focus:outline-none w-full max-w-[280px]"
+                  />
+              </div>
+          </div>
+      </div>
+
+      {/* --- FORM BODY --- */}
+      <form onSubmit={handleSubmit} className="flex-1 -mt-8 px-4 relative z-10 space-y-6">
+          
+          {/* Main Card */}
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-xl shadow-slate-200/50 dark:shadow-black/40 border border-slate-100 dark:border-slate-800 space-y-6">
+              
+              {/* Description */}
+              <div className="flex items-center gap-4 border-b border-slate-100 dark:border-slate-800 pb-2">
+                  <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-xl text-slate-500">
+                      <Icon name="edit" size={24} />
+                  </div>
+                  <div className="flex-1">
+                      <label className="block text-xs font-bold text-slate-400 uppercase mb-1">Descrição</label>
+                      <input 
+                          value={description}
+                          onChange={e => setDescription(e.target.value)}
+                          placeholder={type === 'EXPENSE' ? 'Ex: Mercado, Uber...' : 'Ex: Salário, Venda...'}
+                          className="w-full bg-transparent text-lg font-bold text-slate-800 dark:text-white placeholder:text-slate-300 focus:outline-none"
+                      />
+                  </div>
+              </div>
+
+              {/* Category Scroller */}
+              {type !== 'TRANSFER' && (
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase mb-2">
-                      Total Parcelas
-                    </label>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setOccurrences(Math.max(2, occurrences - 1))}
-                        className="w-8 h-10 rounded-l-xl bg-white border border-slate-200 text-slate-600"
-                      >
-                        <Icon name="remove" size={16} />
-                      </button>
-                      <div className="flex-1 bg-white border-y border-slate-200 h-10 flex items-center justify-center font-bold text-slate-800">
-                        {occurrences}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setOccurrences(Math.min(60, occurrences + 1))}
-                        className="w-8 h-10 rounded-r-xl bg-white border border-slate-200 text-slate-600"
-                      >
-                        <Icon name="add" size={16} />
-                      </button>
-                    </div>
-                  </div>
-                )}
-                {recurrenceType === 'RECURRING' && (
-                  <div className="space-y-3 pt-2 border-t border-slate-200">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-500 uppercase mb-2">
-                        Frequência da Recorrência
-                      </label>
-                      <div className="flex gap-2">
-                        {(['WEEKLY', 'MONTHLY', 'YEARLY'] as const).map((freq) => (
-                          <button
-                            key={freq}
-                            type="button"
-                            onClick={() => setFrequency(freq)}
-                            className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${frequency === freq ? 'bg-primary-600 text-white shadow-md' : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300'}`}
+                      <label className="block text-xs font-bold text-slate-400 uppercase mb-3">Categoria</label>
+                      <div className="flex gap-4 overflow-x-auto pb-4 -mx-2 px-2 no-scrollbar snap-x">
+                          {categories.filter(c => c.type === type).map(cat => (
+                              <button 
+                                  key={cat.id} 
+                                  type="button" 
+                                  onClick={() => setCategoryId(cat.id)}
+                                  className={`flex flex-col items-center gap-2 min-w-[72px] snap-start group transition-all`}
+                              >
+                                  <div className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-all shadow-sm ${categoryId === cat.id ? 'bg-slate-800 dark:bg-white text-white dark:text-slate-900 scale-110 shadow-md' : 'bg-slate-50 dark:bg-slate-800 text-slate-400 dark:text-slate-500 group-hover:bg-slate-100 dark:group-hover:bg-slate-700'}`}>
+                                      <Icon name={cat.icon} size={26} />
+                                  </div>
+                                  <span className={`text-[10px] font-bold truncate w-full text-center ${categoryId === cat.id ? 'text-slate-800 dark:text-white' : 'text-slate-400'}`}>
+                                      {cat.name}
+                                  </span>
+                              </button>
+                          ))}
+                          <button 
+                              type="button"
+                              onClick={() => setIsCategoryModalOpen(true)} 
+                              className="flex flex-col items-center gap-2 min-w-[72px] snap-start group"
                           >
-                            {freq === 'WEEKLY'
-                              ? 'Semanal'
-                              : freq === 'MONTHLY'
-                                ? 'Mensal'
-                                : 'Anual'}
+                              <div className="w-14 h-14 rounded-2xl flex items-center justify-center bg-slate-50 dark:bg-slate-800 text-slate-400 border-2 border-dashed border-slate-200 dark:border-slate-700">
+                                  <Icon name="add" size={26} />
+                              </div>
+                              <span className="text-[10px] font-bold text-slate-400">Nova</span>
                           </button>
-                        ))}
                       </div>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-500 uppercase mb-2">
-                        Tipo de Duração
-                      </label>
-                      <div className="space-y-2">
-                        <label className="flex items-center gap-2 p-2 rounded-lg hover:bg-slate-50 cursor-pointer">
-                          <input
-                            type="radio"
-                            name="duration"
-                            checked={isInfinite}
-                            onChange={() => setIsInfinite(true)}
-                            className="w-4 h-4"
-                          />
-                          <span className="text-sm font-medium text-slate-700">
-                            Indefinitivamente (Nunca para)
-                          </span>
-                        </label>
-                        <label className="flex items-center gap-2 p-2 rounded-lg hover:bg-slate-50 cursor-pointer">
-                          <input
-                            type="radio"
-                            name="duration"
-                            checked={!isInfinite}
-                            onChange={() => setIsInfinite(false)}
-                            className="w-4 h-4"
-                          />
-                          <span className="text-sm font-medium text-slate-700">
-                            Até uma data específica
-                          </span>
-                        </label>
-                      </div>
-                    </div>
-                    {!isInfinite && (
-                      <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase mb-2">
-                          Data de Término
-                        </label>
-                        <input
-                          type="date"
-                          value={date}
-                          onChange={(e) => setDate(e.target.value)}
-                          className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-primary-600"
-                        />
-                      </div>
-                    )}
                   </div>
-                )}
+              )}
+
+              {/* Date & Account Row */}
+              <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                      <label className="block text-xs font-bold text-slate-400 uppercase">Data</label>
+                      <input 
+                          type="date" 
+                          value={date} 
+                          onChange={e => setDate(e.target.value)}
+                          className="w-full bg-slate-50 dark:bg-slate-800 rounded-xl p-3 text-sm font-bold text-slate-700 dark:text-white outline-none focus:ring-2 focus:ring-slate-200 dark:focus:ring-slate-700"
+                      />
+                  </div>
+                  
+                  {type !== 'TRANSFER' && (
+                      <div className="space-y-1">
+                          <label className="block text-xs font-bold text-slate-400 uppercase">Conta / Cartão</label>
+                          <div className="relative">
+                              <select 
+                                  value={paymentMethod === 'CREDIT_CARD' ? creditCardId : accountId} 
+                                  onChange={e => {
+                                      const val = e.target.value;
+                                      const isCard = creditCards.some(c => c.id === val);
+                                      if (isCard) {
+                                          setPaymentMethod('CREDIT_CARD');
+                                          setCreditCardId(val);
+                                      } else {
+                                          setPaymentMethod('ACCOUNT');
+                                          setAccountId(val);
+                                      }
+                                  }}
+                                  className="w-full bg-slate-50 dark:bg-slate-800 rounded-xl p-3 text-sm font-bold text-slate-700 dark:text-white outline-none focus:ring-2 focus:ring-slate-200 dark:focus:ring-slate-700 appearance-none"
+                              >
+                                  <optgroup label="Contas">
+                                      {accounts.map(acc => <option key={acc.id} value={acc.id}>{acc.name}</option>)}
+                                  </optgroup>
+                                  {creditCards.length > 0 && (
+                                      <optgroup label="Cartões de Crédito">
+                                          {creditCards.map(cc => <option key={cc.id} value={cc.id}>💳 {cc.name}</option>)}
+                                      </optgroup>
+                                  )}
+                              </select>
+                              <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                                  <Icon name="expand_more" size={18} />
+                              </div>
+                          </div>
+                      </div>
+                  )}
               </div>
-            )}
-          </div>
-        )}
 
-        {/* Payment Method Selector */}
-        {type !== 'TRANSFER' && creditCards && creditCards.length > 0 && (
-          <div className="bg-slate-100 p-1 rounded-2xl flex">
-            <button
-              type="button"
-              onClick={() => setPaymentMethod('ACCOUNT')}
-              className={`flex-1 py-3 rounded-xl flex items-center justify-center gap-2 text-sm font-bold transition-all ${paymentMethod === 'ACCOUNT' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'}`}
-            >
-              <Icon name="account_balance" size={18} />
-              Conta/Dinheiro
-            </button>
-            <button
-              type="button"
-              onClick={() => setPaymentMethod('CREDIT_CARD')}
-              className={`flex-1 py-3 rounded-xl flex items-center justify-center gap-2 text-sm font-bold transition-all ${paymentMethod === 'CREDIT_CARD' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'}`}
-            >
-              <Icon name="credit_card" size={18} />
-              Cartão de Crédito
-            </button>
-          </div>
-        )}
-
-        {/* Source Account / Card */}
-        <div>
-          <label className="block text-xs font-bold text-slate-500 uppercase mb-2 pl-2">
-            {type === 'TRANSFER'
-              ? 'Conta de Origem'
-              : paymentMethod === 'CREDIT_CARD'
-                ? 'Selecione o Cartão'
-                : 'Debitar da Conta'}
-          </label>
-
-          {paymentMethod === 'ACCOUNT' ? (
-            <>
-              <select
-                value={accountId}
-                onChange={(e) => setAccountId(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded-2xl py-4 px-4 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500"
-              >
-                {accounts.map((acc) => (
-                  <option key={acc.id} value={acc.id}>
-                    {acc.name}
-                  </option>
-                ))}
-              </select>
-              {selectedAccount && (
-                <div className="flex justify-between items-center bg-slate-50 border border-slate-100 p-3 rounded-xl mt-2 mx-1">
-                  <span className="text-xs font-bold text-slate-400 uppercase">
-                    Saldo Disponível
-                  </span>
-                  <span className="font-mono font-bold text-slate-700">
-                    R$ {selectedAccount.balance.toLocaleString('pt-BR')}
-                  </span>
-                </div>
-              )}
-            </>
-          ) : (
-            <>
-              <select
-                value={creditCardId}
-                onChange={(e) => setCreditCardId(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded-2xl py-4 px-4 text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500"
-              >
-                {creditCards.map((cc) => (
-                  <option key={cc.id} value={cc.id}>
-                    {cc.name} (Disp: R$ {(cc.limit - cc.currentInvoice).toFixed(2)})
-                  </option>
-                ))}
-              </select>
-              {selectedCard && id && (
-                <div className="bg-amber-50 border border-amber-100 p-3 rounded-xl mt-2 mx-1 text-xs text-amber-800">
-                  <strong>Atenção:</strong> A edição alterará o valor da fatura atual do cartão.
-                </div>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* Categories (Hide for Transfer) */}
-        {type !== 'TRANSFER' && (
-          <div className="animate-fade-in">
-            <label className="block text-xs font-bold text-slate-500 uppercase mb-2 pl-2">
-              Categoria
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {categories
-                .filter((c) => c.type === type)
-                .map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setCategoryId(cat.id)}
-                    className={`p-3 rounded-2xl flex flex-col items-center gap-2 border transition-all ${categoryId === cat.id ? 'border-primary-500 bg-primary-50 text-primary-700 shadow-sm scale-[1.02]' : 'border-slate-100 bg-white text-slate-500'}`}
+              {/* Status Switch */}
+              {paymentMethod === 'ACCOUNT' && type !== 'TRANSFER' && (
+                  <div 
+                      onClick={() => setIsCompleted(!isCompleted)}
+                      className={`flex items-center justify-between p-3 rounded-xl cursor-pointer transition-colors ${isCompleted ? 'bg-emerald-50 dark:bg-emerald-900/20' : 'bg-slate-50 dark:bg-slate-800'}`}
                   >
-                    <Icon name={cat.icon} size={24} />
-                    <span className="text-xs font-medium truncate w-full text-center">
-                      {cat.name}
-                    </span>
-                  </button>
-                ))}
-              <button
-                type="button"
-                onClick={() => setIsCategoryModalOpen(true)}
-                className="p-3 rounded-2xl flex flex-col items-center justify-center gap-2 border border-dashed border-slate-300 bg-slate-50 text-slate-400"
+                      <div className="flex items-center gap-3">
+                          <div className={`w-8 h-8 rounded-full flex items-center justify-center ${isCompleted ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'}`}>
+                              <Icon name="check" size={16} />
+                          </div>
+                          <div>
+                              <p className={`text-sm font-bold ${isCompleted ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400'}`}>
+                                  {isCompleted ? 'Efetivado' : 'Pendente (Agendado)'}
+                              </p>
+                          </div>
+                      </div>
+                      <div className={`w-10 h-6 rounded-full p-1 transition-colors ${isCompleted ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
+                          <div className={`w-4 h-4 bg-white rounded-full shadow-sm transform transition-transform ${isCompleted ? 'translate-x-4' : ''}`} />
+                      </div>
+                  </div>
+              )}
+          </div>
+
+          {/* Advanced Options Toggle */}
+          <div className="flex justify-center">
+              <button 
+                  type="button"
+                  onClick={() => setShowAdvanced(!showAdvanced)}
+                  className="text-xs font-bold text-slate-400 flex items-center gap-1 hover:text-slate-600 transition-colors"
               >
-                <Icon name="add" size={24} />
-                <span className="text-xs font-medium">Nova</span>
+                  {showAdvanced ? 'Menos Opções' : 'Mais Opções (Repetição, Parcelamento)'}
+                  <Icon name={showAdvanced ? "expand_less" : "expand_more"} size={16} />
               </button>
-            </div>
           </div>
-        )}
 
-        {/* Transfer Destination */}
-        {type === 'TRANSFER' && (
-          <div className="animate-fade-in">
-            <label className="block text-xs font-bold text-slate-500 uppercase mb-2 pl-2">
-              Conta de Destino
-            </label>
-            <select
-              value={toAccountId}
-              onChange={(e) => setToAccountId(e.target.value)}
-              className="w-full bg-white border border-slate-200 rounded-2xl py-4 pl-12 pr-4 text-slate-800"
-              disabled={!!id}
-            >
-              {accounts
-                .filter((a) => a.id !== accountId)
-                .map((acc) => (
-                  <option key={acc.id} value={acc.id}>
-                    {acc.name}
-                  </option>
-                ))}
-            </select>
+          {/* Advanced Section */}
+          {showAdvanced && (
+              <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800 animate-slide-down">
+                  <div className="flex items-center justify-between mb-4">
+                      <span className="text-sm font-bold text-slate-700 dark:text-white">Repetir Lançamento?</span>
+                      <div onClick={() => setIsRecurringMode(!isRecurringMode)} className={`w-12 h-7 rounded-full p-1 cursor-pointer transition-colors ${isRecurringMode ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-600'}`}>
+                          <div className={`w-5 h-5 bg-white rounded-full shadow-sm transform transition-transform ${isRecurringMode ? 'translate-x-5' : ''}`} />
+                      </div>
+                  </div>
+
+                  {isRecurringMode && (
+                      <div className="space-y-4">
+                          <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                              <button type="button" onClick={() => setRecurrenceType('INSTALLMENT')} className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${recurrenceType === 'INSTALLMENT' ? 'bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white' : 'text-slate-500'}`}>Parcelado (x Vezes)</button>
+                              <button type="button" onClick={() => setRecurrenceType('RECURRING')} className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${recurrenceType === 'RECURRING' ? 'bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white' : 'text-slate-500'}`}>Fixo (Assinatura)</button>
+                          </div>
+                          
+                          {recurrenceType === 'INSTALLMENT' && (
+                              <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                                  <button type="button" onClick={() => setOccurrences(Math.max(2, occurrences - 1))} className="w-8 h-8 bg-white dark:bg-slate-700 rounded-lg shadow-sm flex items-center justify-center text-slate-600 dark:text-white"><Icon name="remove" size={16}/></button>
+                                  <span className="font-bold text-slate-800 dark:text-white">{occurrences} Parcelas</span>
+                                  <button type="button" onClick={() => setOccurrences(Math.min(60, occurrences + 1))} className="w-8 h-8 bg-white dark:bg-slate-700 rounded-lg shadow-sm flex items-center justify-center text-slate-600 dark:text-white"><Icon name="add" size={16}/></button>
+                              </div>
+                          )}
+
+                          {recurrenceType === 'RECURRING' && (
+                              <div className="grid grid-cols-3 gap-2">
+                                  {(['WEEKLY', 'MONTHLY', 'YEARLY'] as const).map((freq) => (
+                                      <button
+                                          key={freq}
+                                          type="button"
+                                          onClick={() => setFrequency(freq)}
+                                          className={`py-2 text-xs font-bold rounded-xl border transition-all ${
+                                              frequency === freq 
+                                              ? 'bg-indigo-50 border-indigo-200 text-indigo-700 dark:bg-indigo-900/30 dark:border-indigo-700 dark:text-indigo-300' 
+                                              : 'bg-slate-50 border-slate-100 text-slate-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400'
+                                          }`}
+                                      >
+                                          {freq === 'WEEKLY' ? 'Semanal' : freq === 'MONTHLY' ? 'Mensal' : 'Anual'}
+                                      </button>
+                                  ))}
+                              </div>
+                          )}
+                      </div>
+                  )}
+              </div>
+          )}
+
+          <div className="pt-4">
+              <Button type="submit" fullWidth className="h-14 text-lg bg-slate-900 text-white shadow-xl shadow-slate-900/20 active:scale-95 dark:bg-white dark:text-slate-900">
+                  Confirmar {type === 'INCOME' ? 'Receita' : 'Despesa'}
+              </Button>
           </div>
-        )}
-
-        {/* ERROR MESSAGE DISPLAY */}
-        {error && (
-          <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-start gap-3 animate-fade-in">
-            <Icon name="error" className="text-red-500 mt-0.5" />
-            <div>
-              <p className="text-sm font-bold text-red-700">Não foi possível salvar</p>
-              <p className="text-xs text-red-600 mt-1">{error}</p>
-            </div>
-          </div>
-        )}
-
-        <Button
-          type="submit"
-          fullWidth
-          className="mt-8 bg-slate-900 text-white shadow-xl shadow-slate-900/20 active:scale-95 transition-transform"
-        >
-          {id
-            ? 'Salvar Alterações'
-            : type === 'TRANSFER'
-              ? 'Confirmar Transferência'
-              : 'Confirmar Lançamento'}
-        </Button>
       </form>
 
-      {/* New Category Modal - UPDATED to match ManagementViews */}
-      <Modal
-        isOpen={isCategoryModalOpen}
-        onClose={() => setIsCategoryModalOpen(false)}
-        title="Nova Categoria"
-      >
-        <form onSubmit={handleCreateCategory} className="space-y-4">
-          {/* Auto-detected Type Display */}
-          <div className="bg-slate-50 p-3 rounded-xl flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-slate-500">Tipo da Categoria</span>
-            <span
-              className={`text-xs font-bold px-2 py-1 rounded-lg ${type === 'EXPENSE' ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'}`}
-            >
-              {type === 'EXPENSE' ? 'Despesa' : 'Receita'}
-            </span>
+      {/* Quick Category Add Modal */}
+      <Modal isOpen={isCategoryModalOpen} onClose={() => setIsCategoryModalOpen(false)} title="Nova Categoria">
+          <div className="space-y-4">
+              <input 
+                  value={newCatName} 
+                  onChange={e => setNewCatName(e.target.value)} 
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3" 
+                  placeholder="Nome da Categoria" 
+                  autoFocus
+              />
+              <Button onClick={() => { 
+                  if(newCatName) { 
+                      addCategory({ name: newCatName, icon: 'category', color: 'bg-slate-100 text-slate-600', type: type as any });
+                      setIsCategoryModalOpen(false); 
+                      setNewCatName('');
+                  } 
+              }} fullWidth>Criar</Button>
           </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Nome</label>
-            <input
-              value={newCatName}
-              onChange={(e) => setNewCatName(e.target.value)}
-              className="w-full bg-white border border-slate-200 rounded-xl p-3 text-slate-800"
-              placeholder="Ex: Mercado"
-              autoFocus
-              required
-            />
-          </div>
-
-          {/* Budget Limit - Only for Expenses */}
-          {type === 'EXPENSE' && (
-            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-2">
-                Limite Mensal (Orçamento)
-              </label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">
-                  R$
-                </span>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={newCatBudget}
-                  onChange={(e) => setNewCatBudget(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-3 pl-10 text-slate-800"
-                  placeholder="0,00 (Opcional)"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Icon Picker */}
-          <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Ícone</label>
-            <div className="grid grid-cols-6 gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200 h-32 overflow-y-auto">
-              {AVAILABLE_ICONS.map((i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setNewCatIcon(i)}
-                  className={`aspect-square rounded-lg flex items-center justify-center transition-all ${newCatIcon === i ? 'bg-slate-800 text-white' : 'hover:bg-slate-200 text-slate-500'}`}
-                >
-                  <Icon name={i} size={20} />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Color Picker */}
-          <div>
-            <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Cor</label>
-            <div className="flex flex-wrap gap-2">
-              {AVAILABLE_COLORS.map((c) => (
-                <button
-                  key={c.name}
-                  type="button"
-                  onClick={() => setNewCatColor(c.class)}
-                  className={`w-8 h-8 rounded-full border-2 transition-transform ${newCatColor === c.class ? 'border-slate-800 scale-110' : 'border-transparent hover:scale-105'}`}
-                >
-                  <div
-                    className={`w-full h-full rounded-full ${c.class.replace('text-', 'bg-').split(' ')[0]} ${c.class.split(' ')[1]}`}
-                  ></div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="pt-2">
-            <Button type="submit" fullWidth>
-              Salvar
-            </Button>
-          </div>
-        </form>
       </Modal>
     </div>
-  )
-}
+  );
+};
