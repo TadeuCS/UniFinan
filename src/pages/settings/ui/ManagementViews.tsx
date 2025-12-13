@@ -3,9 +3,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '@app/providers/AppProvider';
-import { Icon } from '@shared/ui';
-import { Button } from '@shared/ui';
-import { Modal } from '@shared/ui';
+import { Icon, Button, Modal, Switch } from '@shared/ui';
 import { BANK_PROVIDERS } from '@shared/config';
 import { Category, TransactionType, User, DashboardCardType, AppLanguage } from '@shared/types';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from 'recharts';
@@ -40,7 +38,7 @@ const PageHeader: React.FC<{ title: string; action?: React.ReactNode; backToHome
     return (
         <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-3">
-                <button onClick={handleBack} className="p-2 -ml-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors">
+                <button onClick={handleBack} className="p-2 -ml-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 transition-colors">
                     <Icon name="arrow_back" size={24} />
                 </button>
                 <h2 className="text-xl font-bold text-slate-800 dark:text-white">{title}</h2>
@@ -193,12 +191,12 @@ export const MembersView: React.FC = () => {
                                      <div>
                                          <p className="font-bold text-slate-800 dark:text-white flex items-center gap-2">
                                              {member.name}
-                                             {isSelf && <span className="text-[10px] bg-slate-100 dark:bg-slate-700 text-slate-500 px-2 py-0.5 rounded-full">Você</span>}
+                                             {isSelf && <span className="text-[10px] bg-slate-100 dark:bg-slate-700 text-slate-800 px-2 py-0.5 rounded-full">Você</span>}
                                              {isPending && <span className="text-[10px] bg-amber-100 text-amber-600 px-2 py-0.5 rounded-full uppercase font-bold">Pendente</span>}
                                          </p>
-                                         <p className="text-xs text-slate-500">{member.email}</p>
+                                         <p className="text-xs text-slate-800">{member.email}</p>
                                          <div className="flex gap-2 mt-2">
-                                             <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${member.role === 'ADMIN' ? 'bg-purple-100 text-purple-600' : 'bg-slate-100 text-slate-500'}`}>
+                                             <span className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${member.role === 'ADMIN' ? 'bg-purple-100 text-purple-600' : 'bg-slate-100 text-slate-800'}`}>
                                                  {member.role === 'ADMIN' ? 'Administrador' : 'Membro'}
                                              </span>
                                          </div>
@@ -221,7 +219,7 @@ export const MembersView: React.FC = () => {
                              
                              {isPending && isAdminUser && member.accessCode && (
                                  <div className="mt-3 bg-slate-100 dark:bg-slate-700 p-2 rounded-lg flex items-center justify-between">
-                                     <div className="text-xs text-slate-500">Cód. Segurança:</div>
+                                     <div className="text-xs text-slate-800">Cód. Segurança:</div>
                                      <div className="font-mono font-bold text-lg text-slate-800 dark:text-white tracking-widest">{member.accessCode}</div>
                                  </div>
                              )}
@@ -233,21 +231,26 @@ export const MembersView: React.FC = () => {
              <Modal isOpen={isInviteModalOpen} onClose={() => setIsInviteModalOpen(false)} title="Convidar Membro">
                  <form onSubmit={handleAddMember} className="space-y-4">
                      <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Nome</label>
-                        <input value={name} onChange={e => setName(e.target.value)} className="w-full bg-slate-50 rounded-xl p-3 border" required />
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2">Nome</label>
+                        <input value={name} onChange={e => setName(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl p-3 text-slate-900 dark:text-white" required />
                      </div>
                      <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Email</label>
-                        <input type="email" value={email} onChange={e => setEmail(e.target.value)} className="w-full bg-slate-50 rounded-xl p-3 border" required />
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2">Email</label>
+                        <input type="email" value={email} onChange={e => setEmail(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl p-3 text-slate-900 dark:text-white" required />
                      </div>
                      <div className="space-y-3 pt-2">
-                         <div className="flex items-center justify-between p-3 border rounded-xl">
-                             <div>
-                                 <p className="font-bold text-sm text-slate-800">É Administrador?</p>
+                         <div className={`flex items-center justify-between p-3 rounded-xl transition-colors ${isAdmin ? 'bg-emerald-50 dark:bg-emerald-900/20' : 'bg-slate-50 dark:bg-slate-800'}`}>
+                             <div className="flex items-center gap-3">
+                                 <div className={`w-8 h-8 rounded-full flex items-center justify-center ${isAdmin ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'}`}>
+                                     <Icon name="admin_panel_settings" size={16} />
+                                 </div>
+                                 <div>
+                                     <p className={`text-sm font-bold ${isAdmin ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}`}>
+                                         {isAdmin ? 'Administrador' : 'Membro'}
+                                     </p>
+                                 </div>
                              </div>
-                             <div onClick={() => setIsAdmin(!isAdmin)} className={`w-12 h-7 rounded-full p-1 transition-colors ${isAdmin ? 'bg-purple-600' : 'bg-slate-300'}`}>
-                                 <div className={`w-5 h-5 bg-white rounded-full shadow-sm transition-transform ${isAdmin ? 'translate-x-5' : ''}`} />
-                             </div>
+                             <Switch checked={isAdmin} onChange={setIsAdmin} activeColor="emerald" />
                          </div>
                      </div>
                      <Button type="submit" fullWidth className="mt-4">Salvar e Gerar Link</Button>
@@ -255,10 +258,10 @@ export const MembersView: React.FC = () => {
              </Modal>
              <Modal isOpen={isDetailsModalOpen} onClose={() => setIsDetailsModalOpen(false)} title="Acesso do Membro">
                  <div className="space-y-6 text-center">
-                     <h3 className="text-lg font-bold text-slate-800">{selectedMember?.name}</h3>
-                     <Button onClick={handleShareWhatsapp} fullWidth icon={<Icon name="share" />} className="bg-green-600 text-white">Enviar no WhatsApp</Button>
+                     <h3 className="text-lg font-bold text-slate-800 dark:text-white">{selectedMember?.name}</h3>
+                     <Button onClick={handleShareWhatsapp} fullWidth icon={<Icon name="share" />} className="bg-green-600 hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-800 text-white">Enviar no WhatsApp</Button>
                      <Button onClick={handleRegenerateLink} variant="secondary" fullWidth icon={<Icon name="refresh" />}>Gerar Novo Link</Button>
-                     <Button onClick={handleGenerateCode} className="bg-slate-800 text-white" fullWidth icon={<Icon name="lock" />}>Gerar Código de 6 Dígitos</Button>
+                     <Button onClick={handleGenerateCode} className="bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white" fullWidth icon={<Icon name="lock" />}>Gerar Código de 6 Dígitos</Button>
                  </div>
              </Modal>
         </div>
@@ -281,7 +284,7 @@ export const AccountsListView: React.FC = () => {
                              </div>
                              <div>
                                  <p className="font-bold text-slate-800 dark:text-white">{acc.name}</p>
-                                 <p className="text-xs text-slate-500">{acc.type === 'CHECKING' ? 'Conta Corrente' : acc.type === 'INVESTMENT' ? 'Investimento' : acc.type === 'SAVINGS' ? 'Poupança' : 'Dinheiro'}</p>
+                                 <p className="text-xs text-slate-800">{acc.type === 'CHECKING' ? 'Conta Corrente' : acc.type === 'INVESTMENT' ? 'Investimento' : acc.type === 'SAVINGS' ? 'Poupança' : 'Dinheiro'}</p>
                              </div>
                          </div>
                          <span className="font-bold text-slate-700 dark:text-white">R$ {acc.balance.toLocaleString('pt-BR')}</span>
@@ -299,7 +302,7 @@ export const CardsListView: React.FC = () => {
              <PageHeader title="Cartões de Crédito" action={<Link to="/add-card" className="text-primary-600 font-bold text-sm">+ Novo Cartão</Link>} />
              <div className="grid gap-3">
                  {creditCards.map(card => (
-                     <Link key={card.id} to={`/edit-card/${card.id}`} className={`bg-gradient-to-br ${card.color} p-5 rounded-2xl text-white shadow-lg dark:shadow-black/50 active:scale-98 transition-transform`}>
+                     <Link key={card.id} to={`/edit-card/${card.id}`} className={`bg-gradient-to-br ${card.color} dark:brightness-75 p-5 rounded-2xl text-white shadow-lg dark:shadow-black/50 active:scale-98 transition-transform`}>
                          <div className="flex justify-between items-start mb-6">
                              <Icon name="credit_card" />
                              <span className="text-xs font-mono opacity-80 uppercase">{card.name}</span>
@@ -357,7 +360,7 @@ export const CategoriesView: React.FC = () => {
              <PageHeader title="Categorias" action={<button onClick={handleAdd} className="text-primary-600 font-bold text-sm">+ Nova</button>} />
              {['EXPENSE', 'INCOME'].map((groupType) => (
                  <div key={groupType}>
-                     <h3 className="text-xs font-bold text-slate-500 uppercase mb-2 px-2">{groupType === 'EXPENSE' ? 'Despesas' : 'Receitas'}</h3>
+                     <h3 className="text-xs font-bold text-slate-800 uppercase mb-2 px-2">{groupType === 'EXPENSE' ? 'Despesas' : 'Receitas'}</h3>
                      <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700 overflow-hidden shadow-sm dark:shadow-black/20">
                          {categories.filter(c => c.type === groupType).map((cat, idx, arr) => (
                              <div key={cat.id} onClick={() => handleEdit(cat)} className={`p-4 flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer ${idx < arr.length - 1 ? 'border-b border-slate-50 dark:border-slate-700' : ''}`}>
@@ -371,7 +374,7 @@ export const CategoriesView: React.FC = () => {
              ))}
              <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingCategory ? 'Editar Categoria' : 'Nova Categoria'}>
                  <form onSubmit={handleSubmit} className="space-y-4">
-                     <div><label className="block text-xs font-bold text-slate-500 uppercase mb-2">Nome</label><input value={name} onChange={e => setName(e.target.value)} className="w-full bg-slate-50 rounded-xl p-3 border" required /></div>
+                     <div><label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2">Nome</label><input value={name} onChange={e => setName(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl p-3 text-slate-900 dark:text-white" required /></div>
                      <Button type="submit" fullWidth className="mt-4">Salvar</Button>
                  </form>
              </Modal>
@@ -401,7 +404,7 @@ export const BudgetsView: React.FC = () => {
                          </div>
                          {editingId === cat.id ? (
                              <div className="flex items-center gap-2">
-                                 <input type="number" value={tempLimit} onChange={e => setTempLimit(e.target.value)} className="w-20 bg-slate-50 border rounded-lg p-2 text-sm text-right" autoFocus />
+                                 <input type="number" value={tempLimit} onChange={e => setTempLimit(e.target.value)} className="w-20 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg p-2 text-sm text-right text-slate-900 dark:text-white" autoFocus />
                                  <button onClick={() => handleSave(cat)} className="p-2 bg-emerald-100 text-emerald-600 rounded-lg"><Icon name="check" size={18} /></button>
                              </div>
                          ) : (
@@ -562,7 +565,7 @@ export const ReportsView: React.FC = () => {
                                  <div key={idx} className="flex justify-between items-center text-xs">
                                      <div className="flex items-center gap-1.5">
                                          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: COLORS[idx % COLORS.length] }}></div>
-                                         <span className="truncate max-w-[80px] text-slate-600 dark:text-slate-300">{cat.name}</span>
+                                         <span className="truncate max-w-[80px] text-slate-800 dark:text-slate-200">{cat.name}</span>
                                      </div>
                                      <span className="font-bold text-slate-700 dark:text-white">{Math.round((cat.value / totals.expense) * 100)}%</span>
                                  </div>
@@ -634,38 +637,52 @@ export const SettingsView: React.FC = () => {
              <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700 overflow-hidden shadow-sm dark:shadow-black/20">
                  <div className="p-4 border-b border-slate-50 dark:border-slate-700 flex justify-between items-center">
                      <div className="flex items-center gap-3">
-                         <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300">
+                         <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-800 dark:text-slate-200">
                              <Icon name={settings.theme === 'DARK' ? 'dark_mode' : 'light_mode'} size={18} />
                          </div>
                          <span className="font-bold text-sm text-slate-700 dark:text-white">{t('settings.theme')}</span>
                      </div>
-                     <button 
-                        onClick={() => setTheme(settings.theme === 'DARK' ? 'LIGHT' : 'DARK')}
-                        className={`w-12 h-7 rounded-full p-1 transition-colors ${settings.theme === 'DARK' ? 'bg-primary-600' : 'bg-slate-300'}`}
-                     >
-                         <div className={`w-5 h-5 bg-white rounded-full shadow-sm transition-transform ${settings.theme === 'DARK' ? 'translate-x-5' : ''}`} />
-                     </button>
+                     <div className={`flex items-center justify-between p-3 rounded-xl transition-colors ${settings.theme === 'DARK' ? 'bg-emerald-50 dark:bg-emerald-900/20' : 'bg-slate-50 dark:bg-slate-800'}`}>
+                         <div className="flex items-center gap-3">
+                             <div className={`w-8 h-8 rounded-full flex items-center justify-center ${settings.theme === 'DARK' ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'}`}>
+                                 <Icon name={settings.theme === 'DARK' ? 'dark_mode' : 'light_mode'} size={16} />
+                             </div>
+                             <div>
+                                 <p className={`text-sm font-bold ${settings.theme === 'DARK' ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}`}>
+                                     {settings.theme === 'DARK' ? 'Escuro' : 'Claro'}
+                                 </p>
+                             </div>
+                         </div>
+                         <Switch checked={settings.theme === 'DARK'} onChange={(checked) => setTheme(checked ? 'DARK' : 'LIGHT')} activeColor="emerald" />
+                     </div>
                  </div>
 
                  <div className="p-4 border-b border-slate-50 dark:border-slate-700 flex justify-between items-center">
                      <div className="flex items-center gap-3">
-                         <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300">
+                         <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-800 dark:text-slate-200">
                              <Icon name={settings.isBalanceHidden ? 'visibility_off' : 'visibility'} size={18} />
                          </div>
                          <span className="font-bold text-sm text-slate-700 dark:text-white">{t('settings.hideBalance')}</span>
                      </div>
-                     <button 
-                        onClick={toggleBalanceVisibility}
-                        className={`w-12 h-7 rounded-full p-1 transition-colors ${settings.isBalanceHidden ? 'bg-primary-600' : 'bg-slate-300'}`}
-                     >
-                         <div className={`w-5 h-5 bg-white rounded-full shadow-sm transition-transform ${settings.isBalanceHidden ? 'translate-x-5' : ''}`} />
-                     </button>
+                     <div className={`flex items-center justify-between p-3 rounded-xl transition-colors ${settings.isBalanceHidden ? 'bg-emerald-50 dark:bg-emerald-900/20' : 'bg-slate-50 dark:bg-slate-800'}`}>
+                         <div className="flex items-center gap-3">
+                             <div className={`w-8 h-8 rounded-full flex items-center justify-center ${settings.isBalanceHidden ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'}`}>
+                                 <Icon name={settings.isBalanceHidden ? 'visibility_off' : 'visibility'} size={16} />
+                             </div>
+                             <div>
+                                 <p className={`text-sm font-bold ${settings.isBalanceHidden ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}`}>
+                                     {settings.isBalanceHidden ? 'Oculto' : 'Visível'}
+                                 </p>
+                             </div>
+                         </div>
+                         <Switch checked={settings.isBalanceHidden} onChange={toggleBalanceVisibility} activeColor="emerald" />
+                     </div>
                  </div>
 
                  {/* LANGUAGE SELECTOR */}
                  <div className="p-4 border-b border-slate-50 dark:border-slate-700">
                      <div className="flex items-center gap-3 mb-3">
-                         <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300">
+                         <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-800 dark:text-slate-200">
                              <Icon name="language" size={18} />
                          </div>
                          <span className="font-bold text-sm text-slate-700 dark:text-white">{t('settings.language')}</span>
@@ -678,7 +695,7 @@ export const SettingsView: React.FC = () => {
                                 className={`flex-1 py-2 px-2 rounded-lg text-xs font-bold transition-all ${
                                     settings.language === lang 
                                     ? 'bg-slate-800 text-white dark:bg-white dark:text-slate-900 shadow-md' 
-                                    : 'bg-slate-50 text-slate-500 dark:bg-slate-900 dark:text-slate-400'
+                                    : 'bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-200'
                                 }`}
                             >
                                 {lang === 'pt-BR' ? 'Português' : lang === 'en-US' ? 'English' : 'Español'}
@@ -690,7 +707,7 @@ export const SettingsView: React.FC = () => {
                  {/* Layout Customization Trigger */}
                  <div onClick={() => setIsLayoutModalOpen(true)} className="p-4 flex justify-between items-center cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700">
                      <div className="flex items-center gap-3">
-                         <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300">
+                         <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-800 dark:text-slate-200">
                              <Icon name="dashboard_customize" size={18} />
                          </div>
                          <div>
@@ -710,9 +727,9 @@ export const SettingsView: React.FC = () => {
 
                 {/* Daily Reminder */}
                 <div className="p-4 border-b border-slate-50 dark:border-slate-700">
-                     <div className="flex justify-between items-start mb-3">
+                     <div className="flex justify-between items-start">
                          <div className="flex items-center gap-3">
-                             <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300">
+                             <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-800 dark:text-slate-200">
                                  <Icon name="edit_calendar" size={18} />
                              </div>
                              <div>
@@ -720,16 +737,23 @@ export const SettingsView: React.FC = () => {
                                  <p className="text-xs text-slate-400">Registrar gastos do dia</p>
                              </div>
                          </div>
-                         <button 
-                            onClick={() => updateNotificationPreferences({ dailyReminder: !notifySchedule.dailyReminder })}
-                            className={`w-12 h-7 rounded-full p-1 transition-colors ${notifySchedule.dailyReminder ? 'bg-primary-600' : 'bg-slate-300'}`}
-                         >
-                             <div className={`w-5 h-5 bg-white rounded-full shadow-sm transition-transform ${notifySchedule.dailyReminder ? 'translate-x-5' : ''}`} />
-                         </button>
+                         <div className={`flex items-center justify-between p-3 rounded-xl transition-colors ${notifySchedule.dailyReminder ? 'bg-emerald-50 dark:bg-emerald-900/20' : 'bg-slate-50 dark:bg-slate-800'}`}>
+                             <div className="flex items-center gap-3">
+                                 <div className={`w-8 h-8 rounded-full flex items-center justify-center ${notifySchedule.dailyReminder ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'}`}>
+                                     <Icon name="check" size={16} />
+                                 </div>
+                                 <div>
+                                     <p className={`text-sm font-bold ${notifySchedule.dailyReminder ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}`}>
+                                         {notifySchedule.dailyReminder ? 'Ativado' : 'Desativado'}
+                                     </p>
+                                 </div>
+                             </div>
+                             <Switch checked={notifySchedule.dailyReminder} onChange={(checked) => updateNotificationPreferences({ dailyReminder: checked })} activeColor="emerald" />
+                         </div>
                      </div>
                      {notifySchedule.dailyReminder && (
-                        <div className="ml-11 flex items-center gap-2 animate-slide-down">
-                            <span className="text-xs text-slate-500">Horário:</span>
+                        <div className="ml-11 flex items-center gap-2 animate-slide-down mt-3">
+                            <span className="text-xs text-slate-800">Horário:</span>
                             <input 
                                 type="time" 
                                 value={notifySchedule.dailyTime}
@@ -742,9 +766,9 @@ export const SettingsView: React.FC = () => {
 
                 {/* Weekly Report */}
                 <div className="p-4 border-b border-slate-50 dark:border-slate-700">
-                     <div className="flex justify-between items-start mb-3">
+                     <div className="flex justify-between items-start">
                          <div className="flex items-center gap-3">
-                             <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300">
+                             <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-800 dark:text-slate-200">
                                  <Icon name="summarize" size={18} />
                              </div>
                              <div>
@@ -752,15 +776,22 @@ export const SettingsView: React.FC = () => {
                                  <p className="text-xs text-slate-400">Revisar orçamento e metas</p>
                              </div>
                          </div>
-                         <button 
-                            onClick={() => updateNotificationPreferences({ weeklyReport: !notifySchedule.weeklyReport })}
-                            className={`w-12 h-7 rounded-full p-1 transition-colors ${notifySchedule.weeklyReport ? 'bg-primary-600' : 'bg-slate-300'}`}
-                         >
-                             <div className={`w-5 h-5 bg-white rounded-full shadow-sm transition-transform ${notifySchedule.weeklyReport ? 'translate-x-5' : ''}`} />
-                         </button>
+                         <div className={`flex items-center justify-between p-3 rounded-xl transition-colors ${notifySchedule.weeklyReport ? 'bg-emerald-50 dark:bg-emerald-900/20' : 'bg-slate-50 dark:bg-slate-800'}`}>
+                             <div className="flex items-center gap-3">
+                                 <div className={`w-8 h-8 rounded-full flex items-center justify-center ${notifySchedule.weeklyReport ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'}`}>
+                                     <Icon name="check" size={16} />
+                                 </div>
+                                 <div>
+                                     <p className={`text-sm font-bold ${notifySchedule.weeklyReport ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}`}>
+                                         {notifySchedule.weeklyReport ? 'Ativado' : 'Desativado'}
+                                     </p>
+                                 </div>
+                             </div>
+                             <Switch checked={notifySchedule.weeklyReport} onChange={(checked) => updateNotificationPreferences({ weeklyReport: checked })} activeColor="emerald" />
+                         </div>
                      </div>
                      {notifySchedule.weeklyReport && (
-                        <div className="ml-11 flex flex-wrap gap-2 animate-slide-down">
+                        <div className="ml-11 flex flex-wrap gap-2 animate-slide-down mt-3">
                              <div className="flex bg-slate-100 dark:bg-slate-900 rounded-lg p-0.5">
                                 {(['DOM','SEG','TER','QUA','QUI','SEX','SAB'] as const).map(d => (
                                     <button 
@@ -785,7 +816,7 @@ export const SettingsView: React.FC = () => {
                 {/* Due Date Alerts */}
                 <div className="p-4 flex justify-between items-center">
                      <div className="flex items-center gap-3">
-                         <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300">
+                         <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-800 dark:text-slate-200">
                              <Icon name="event_busy" size={18} />
                          </div>
                          <div>
@@ -793,12 +824,19 @@ export const SettingsView: React.FC = () => {
                              <p className="text-xs text-slate-400">Aviso de vencimento de fatura</p>
                          </div>
                      </div>
-                     <button 
-                        onClick={() => updateNotificationPreferences({ billAlerts: !notifySchedule.billAlerts })}
-                        className={`w-12 h-7 rounded-full p-1 transition-colors ${notifySchedule.billAlerts ? 'bg-primary-600' : 'bg-slate-300'}`}
-                     >
-                         <div className={`w-5 h-5 bg-white rounded-full shadow-sm transition-transform ${notifySchedule.billAlerts ? 'translate-x-5' : ''}`} />
-                     </button>
+                     <div className={`flex items-center justify-between p-3 rounded-xl transition-colors ${notifySchedule.billAlerts ? 'bg-emerald-50 dark:bg-emerald-900/20' : 'bg-slate-50 dark:bg-slate-800'}`}>
+                         <div className="flex items-center gap-3">
+                             <div className={`w-8 h-8 rounded-full flex items-center justify-center ${notifySchedule.billAlerts ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'}`}>
+                                 <Icon name="event_busy" size={16} />
+                             </div>
+                             <div>
+                                 <p className={`text-sm font-bold ${notifySchedule.billAlerts ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}`}>
+                                     {notifySchedule.billAlerts ? 'Ativado' : 'Desativado'}
+                                 </p>
+                             </div>
+                         </div>
+                         <Switch checked={notifySchedule.billAlerts} onChange={(checked) => updateNotificationPreferences({ billAlerts: checked })} activeColor="emerald" />
+                     </div>
                  </div>
              </div>
 
@@ -810,7 +848,7 @@ export const SettingsView: React.FC = () => {
                  
                  <div className="p-4 flex justify-between items-center">
                      <div className="flex items-center gap-3">
-                         <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300">
+                         <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-800 dark:text-slate-200">
                              <Icon name="fingerprint" size={18} />
                          </div>
                          <div>
@@ -818,12 +856,19 @@ export const SettingsView: React.FC = () => {
                              <p className="text-xs text-slate-400">Usar TouchID/FaceID para entrar</p>
                          </div>
                      </div>
-                     <button 
-                        onClick={toggleBiometrics}
-                        className={`w-12 h-7 rounded-full p-1 transition-colors ${settings.security.biometricsEnabled ? 'bg-primary-600' : 'bg-slate-300'}`}
-                     >
-                         <div className={`w-5 h-5 bg-white rounded-full shadow-sm transition-transform ${settings.security.biometricsEnabled ? 'translate-x-5' : ''}`} />
-                     </button>
+                     <div className={`flex items-center justify-between p-3 rounded-xl transition-colors ${settings.security.biometricsEnabled ? 'bg-emerald-50 dark:bg-emerald-900/20' : 'bg-slate-50 dark:bg-slate-800'}`}>
+                         <div className="flex items-center gap-3">
+                             <div className={`w-8 h-8 rounded-full flex items-center justify-center ${settings.security.biometricsEnabled ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'}`}>
+                                 <Icon name="fingerprint" size={16} />
+                             </div>
+                             <div>
+                                 <p className={`text-sm font-bold ${settings.security.biometricsEnabled ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}`}>
+                                     {settings.security.biometricsEnabled ? 'Ativado' : 'Desativado'}
+                                 </p>
+                             </div>
+                         </div>
+                         <Switch checked={settings.security.biometricsEnabled} onChange={toggleBiometrics} activeColor="emerald" />
+                     </div>
                  </div>
              </div>
 
@@ -835,7 +880,7 @@ export const SettingsView: React.FC = () => {
                  
                  <div className="p-4 flex justify-between items-center">
                      <div className="flex items-center gap-3">
-                         <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300">
+                         <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-800 dark:text-slate-200">
                              <Icon name="account_balance" size={18} />
                          </div>
                          <div>
@@ -855,7 +900,7 @@ export const SettingsView: React.FC = () => {
                  {/* Import Invoice PDF - Added */}
                  <div className="p-4 border-t border-slate-50 dark:border-slate-700 flex justify-between items-center cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors" onClick={() => navigate('/import-invoice')}>
                      <div className="flex items-center gap-3">
-                         <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300">
+                         <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-800 dark:text-slate-200">
                              <Icon name="upload_file" size={18} />
                          </div>
                          <div>
@@ -883,7 +928,7 @@ export const SettingsView: React.FC = () => {
              {/* Layout Modal */}
              <Modal isOpen={isLayoutModalOpen} onClose={() => setIsLayoutModalOpen(false)} title="Organizar Dashboard">
                  <div className="space-y-2">
-                     <p className="text-xs text-slate-500 mb-4 px-1">
+                     <p className="text-xs text-slate-800 mb-4 px-1">
                         Arraste os itens para reordenar ou use as setas.
                      </p>
                      <div className="space-y-2">
@@ -906,14 +951,14 @@ export const SettingsView: React.FC = () => {
                                     <button 
                                         onClick={() => moveItem(index, 'UP')} 
                                         disabled={index === 0}
-                                        className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-30 text-slate-500 dark:text-slate-300 transition-colors"
+                                        className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-30 text-slate-800 dark:text-slate-200 transition-colors"
                                     >
                                         <Icon name="keyboard_arrow_up" size={20} />
                                     </button>
                                     <button 
                                         onClick={() => moveItem(index, 'DOWN')} 
                                         disabled={index === currentLayout.length - 1}
-                                        className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-30 text-slate-500 dark:text-slate-300 transition-colors"
+                                        className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-30 text-slate-800 dark:text-slate-200 transition-colors"
                                     >
                                         <Icon name="keyboard_arrow_down" size={20} />
                                     </button>

@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 
 // ALTERE AQUI: false = Modo Real (Supabase), true = Modo Demonstração (LocalStorage)
 const IS_DEMO_MODE = import.meta.env.VITE_IS_DEMO_MODE === 'true';
+const SKIP_LOGIN = import.meta.env.VITE_SKIP_LOGIN === 'true';
 
 // Helper para acesso seguro ao storage
 const safeStorage = {
@@ -106,13 +107,30 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             if (localData) {
                 try {
                     const parsed = JSON.parse(localData);
-                    setState(prev => ({ ...INITIAL_STATE, ...parsed, isLoading: false, settings: { ...parsed.settings, language: storedLang || 'pt-BR' } }));
+                    // Mantém o tema salvo pelo usuário, ou usa LIGHT como padrão se não existir
+                    const mergedSettings = { 
+                        ...INITIAL_STATE.settings, 
+                        ...parsed.settings, 
+                        language: storedLang || 'pt-BR',
+                        theme: parsed.settings?.theme || 'LIGHT' // Garante LIGHT se theme não existir
+                    };
+                    setState(prev => ({ ...INITIAL_STATE, ...parsed, isLoading: false, settings: mergedSettings }));
                 } catch (e) {
                     setState(prev => ({ ...INITIAL_STATE, isLoading: false }));
                 }
             } else {
                 setState(prev => ({ ...INITIAL_STATE, isLoading: false }));
             }
+            
+            // Auto-login se SKIP_LOGIN estiver ativado
+            if (SKIP_LOGIN) {
+                setState(prev => ({ 
+                    ...prev, 
+                    user: MOCK_USER,
+                    familyMembers: [MOCK_USER]
+                }));
+            }
+            
             setIsAuthLoading(false);
         } else {
             // MODO REAL: Verificar Sessão Supabase
@@ -148,6 +166,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // Carrega dados reais do banco de dados
   const loadRealData = async (authUser: any) => {
       setIsAuthLoading(true);
+      setState(prev => ({ ...prev, isTransactionsLoading: true }));
       try {
           const dbData = await databaseService.fetchAllData();
           
@@ -172,16 +191,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
                   transactions: dbData.transactions || [],
                   creditCards: dbData.creditCards || [],
                   goals: dbData.goals || [],
-                  isLoading: false
+                  isLoading: false,
+                  isTransactionsLoading: false
               }));
           } else {
               // Primeiro login ou falha no DB
-              setState(prev => ({ ...prev, ...EMPTY_STATE, user: currentUser, isLoading: false }));
+              setState(prev => ({ ...prev, ...EMPTY_STATE, user: currentUser, isLoading: false, isTransactionsLoading: false }));
           }
       } catch (error) {
           console.error("Failed to load real data", error);
           // Fallback para estado vazio mas autenticado
-          setState(prev => ({ ...prev, isLoading: false }));
+          setState(prev => ({ ...prev, isLoading: false, isTransactionsLoading: false }));
       } finally {
           setIsAuthLoading(false);
       }
@@ -199,13 +219,27 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   // Aplicar Tema e Linguagem
   useEffect(() => {
-    // Theme
+    // Theme - com force update
     const html = document.documentElement;
-    if (state.settings.theme === 'DARK') {
+    const currentTheme = state.settings.theme;
+    console.log('useEffect Theme - Aplicando tema:', currentTheme);
+    
+    // Remove todas as classes de tema primeiro
+    html.classList.remove('dark', 'light');
+    document.body.classList.remove('dark');
+    
+    // Aplica a classe correta
+    // Tailwind só reconhece 'dark' classe, não 'light'
+    if (currentTheme === 'DARK') {
+        console.log('Adicionando classe dark ao HTML');
         html.classList.add('dark');
+        document.body.classList.add('dark');
     } else {
-        html.classList.remove('dark');
+        console.log('Removendo classe dark do HTML (mantendo light como padrão)');
+        // Tailwind defaults to light mode when 'dark' class is absent
     }
+    
+    console.log('Classes finais do HTML:', html.className);
   }, [state.settings.theme]);
 
   // Apply Language to i18n
@@ -390,7 +424,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const setTheme = (theme: 'LIGHT' | 'DARK') => {
-      setState(prev => ({ ...prev, settings: { ...prev.settings, theme } }));
+      console.log('setTheme called with:', theme);
+      setState(prev => {
+          const newState = { ...prev, settings: { ...prev.settings, theme } };
+          console.log('New state settings:', newState.settings);
+          return newState;
+      });
   };
 
   const setLanguage = (lang: AppLanguage) => {

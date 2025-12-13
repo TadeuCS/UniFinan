@@ -1,7 +1,7 @@
 
 import React, { useState } from 'react';
 import { useApp } from '@app/providers/AppProvider';
-import { Icon } from '@shared/ui';
+import { Icon, DateNavigator } from '@shared/ui';
 import { useFinancialStats } from '@shared/hooks';
 import { BalanceCard } from '@widgets/balance-card/ui/BalanceCard';
 import { QuickActions } from '@widgets/quick-actions/ui/QuickActions';
@@ -75,7 +75,7 @@ export const Dashboard: React.FC = () => {
   const DateNavigator = () => (
     <div className="flex items-center gap-2 mb-6">
         <div className="flex-1 flex items-center justify-between bg-white dark:bg-slate-800 p-2 rounded-2xl shadow-sm dark:shadow-black/20 border border-slate-100 dark:border-slate-700">
-            <button onClick={() => navigateMonth('prev')} className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 transition-colors">
+            <button onClick={() => navigateMonth('prev')} className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 transition-colors" aria-label="Mês anterior">
                 <Icon name="chevron_left" />
             </button>
             
@@ -83,18 +83,18 @@ export const Dashboard: React.FC = () => {
                 <h2 className="text-lg font-bold text-slate-800 dark:text-white capitalize">
                     {selectedDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
                 </h2>
-                {isCurrentMonth && <span className="text-[10px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-bold">Mês Atual</span>}
+                {isCurrentMonth && <span className="text-[10px] bg-emerald-100 dark:bg-emerald-900 text-emerald-900 dark:text-emerald-100 px-2 py-0.5 rounded-full font-bold">Mês Atual</span>}
             </div>
 
-            <button onClick={() => navigateMonth('next')} className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 transition-colors">
+            <button onClick={() => navigateMonth('next')} className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 transition-colors" aria-label="Próximo mês">
                 <Icon name="chevron_right" />
             </button>
         </div>
         
         <button 
             onClick={() => setIsCustomizeOpen(true)}
-            className="bg-white dark:bg-slate-800 p-3.5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 text-slate-500 hover:text-primary-600 hover:border-primary-200 transition-colors"
-            title="Organizar Dashboard"
+            className="bg-white dark:bg-slate-800 p-3.5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 text-slate-800 hover:text-primary-600 hover:border-primary-200 transition-colors"
+            aria-label="Organizar dashboard"
         >
             <Icon name="tune" size={24} />
         </button>
@@ -106,7 +106,10 @@ export const Dashboard: React.FC = () => {
       BALANCE: (
         <div className="h-full flex flex-col gap-4">
             <BalanceCard 
-                stats={monthStats} 
+                stats={{
+                    ...monthStats,
+                    totalExpense: monthStats.totArthurpense
+                }} 
                 showProvisioned={showProvisioned} 
                 onToggleProvisioned={() => setShowProvisioned(!showProvisioned)} 
                 isCurrentMonth={isCurrentMonth} 
@@ -150,7 +153,7 @@ export const Dashboard: React.FC = () => {
       {/* Customization Modal */}
       <Modal isOpen={isCustomizeOpen} onClose={() => setIsCustomizeOpen(false)} title="Organizar Dashboard">
          <div className="space-y-2">
-             <p className="text-xs text-slate-500 mb-4 px-1">
+             <p className="text-xs text-slate-800 mb-4 px-1">
                 Arraste os itens para reordenar a tela inicial.
              </p>
              <div className="space-y-2">
@@ -166,21 +169,23 @@ export const Dashboard: React.FC = () => {
                         }`}
                     >
                         <div className="flex items-center gap-3">
-                            <Icon name="drag_indicator" className="text-slate-300 cursor-grab active:cursor-grabbing" size={20} />
+                            <Icon name="drag_indicator" className="text-slate-300 dark:text-slate-800 cursor-grab active:cursor-grabbing" size={20} />
                             <span className="font-bold text-sm text-slate-700 dark:text-white">{CARD_NAMES[card as DashboardCardType]}</span>
                         </div>
                         <div className="flex gap-1">
                             <button 
                                 onClick={() => moveItem(index, 'UP')} 
                                 disabled={index === 0}
-                                className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-30 text-slate-500 dark:text-slate-300 transition-colors"
+                                className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-30 text-slate-800 dark:text-slate-200 transition-colors"
+                                aria-label="Mover para cima"
                             >
                                 <Icon name="keyboard_arrow_up" size={20} />
                             </button>
                             <button 
                                 onClick={() => moveItem(index, 'DOWN')} 
                                 disabled={index === layout.length - 1}
-                                className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-30 text-slate-500 dark:text-slate-300 transition-colors"
+                                className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-30 text-slate-800 dark:text-slate-200 transition-colors"
+                                aria-label="Mover para baixo"
                             >
                                 <Icon name="keyboard_arrow_down" size={20} />
                             </button>

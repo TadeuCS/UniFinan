@@ -198,14 +198,14 @@ export const Login: React.FC = () => {
   );
 
   return (
-    <div className="bg-white p-8 md:p-10 rounded-3xl shadow-xl border border-slate-100 relative z-10 w-full animate-scale-in min-h-[500px] flex flex-col justify-center">
+    <div className="bg-white dark:bg-slate-900 p-8 md:p-10 rounded-3xl shadow-xl dark:shadow-black/50 border border-slate-100 dark:border-slate-800 relative z-10 w-full animate-scale-in min-h-[500px] flex flex-col justify-center">
       
       {/* --- STATE: LOADING AUTH --- */}
       {(viewStage === 'LOADING_AUTH' || isAuthLoading) && (
         <div className="flex flex-col items-center justify-center text-center animate-fade-in flex-1">
-            <div className="w-12 h-12 border-4 border-blue-100 border-t-blue-600 rounded-full animate-spin mb-6"></div>
-            <h2 className="text-xl font-medium text-slate-800">Autenticando...</h2>
-            <p className="text-sm text-slate-500 mt-2">Verificando suas informações</p>
+            <div className="w-12 h-12 border-4 border-primary-100 dark:border-primary-900 border-t-primary-600 rounded-full animate-spin mb-6"></div>
+            <h2 className="text-xl font-medium text-slate-800 dark:text-white">Autenticando...</h2>
+            <p className="text-sm text-slate-800 dark:text-slate-200 mt-2">Verificando suas informações</p>
         </div>
       )}
 
@@ -214,10 +214,10 @@ export const Login: React.FC = () => {
           <div className="flex flex-col flex-1">
               {/* Invite UI Remains Same - Logic adjusted in handler */}
               <div className="text-center mb-6">
-                 <div className="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-full mx-auto flex items-center justify-center mb-4 animate-pulse">
+                 <div className="w-16 h-16 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-full mx-auto flex items-center justify-center mb-4 animate-pulse">
                     <Icon name="mail" size={32} />
                  </div>
-                 <h2 className="text-xl font-bold text-slate-800">Convite da Família</h2>
+                 <h2 className="text-xl font-bold text-slate-800 dark:text-white">Convite da Família</h2>
               </div>
 
               {inviteStatus === 'INVALID' ? (
@@ -227,21 +227,21 @@ export const Login: React.FC = () => {
                   </div>
               ) : (
                   <form onSubmit={handleInviteLogin} className="space-y-4 flex-1">
-                      <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 text-center mb-4">
+                      <div className="bg-slate-50 dark:bg-slate-800 p-4 rounded-xl border border-slate-100 dark:border-slate-700 text-center mb-4">
                           <img src={invitedUser?.avatar} className="w-12 h-12 rounded-full mx-auto mb-2" />
-                          <p className="font-bold text-slate-800">{invitedUser?.name}</p>
+                          <p className="font-bold text-slate-800 dark:text-white">{invitedUser?.name}</p>
                           <p className="text-xs text-slate-400">{invitedUser?.email}</p>
                       </div>
 
                       {inviteStatus === 'EXPIRED' && (
-                          <div className="bg-red-50 border border-red-100 p-3 rounded-xl">
-                              <p className="text-xs text-red-800 mb-2 font-bold">Convite Expirado</p>
+                          <div className="bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800 p-3 rounded-xl">
+                              <p className="text-xs text-red-800 dark:text-red-300 mb-2 font-bold">Convite Expirado</p>
                               <input 
                                   type="text" 
                                   maxLength={6}
                                   value={accessCodeInput}
                                   onChange={e => setAccessCodeInput(e.target.value)}
-                                  className="w-full bg-white border border-red-200 rounded-lg py-3 px-4 text-center text-xl font-mono font-bold tracking-widest"
+                                  className="w-full bg-white dark:bg-slate-800 border border-red-200 dark:border-red-700 rounded-lg py-3 px-4 text-center text-xl font-mono font-bold tracking-widest text-slate-900 dark:text-white"
                                   placeholder="Cód. 6 Dígitos"
                                   required
                               />
@@ -253,13 +253,13 @@ export const Login: React.FC = () => {
                                 type="email" 
                                 value={newEmail}
                                 onChange={e => setNewEmail(e.target.value)}
-                                className={`w-full bg-white border ${newEmail.toLowerCase() === invitedUser?.email.toLowerCase() ? 'border-blue-500' : 'border-slate-300'} rounded-md py-3 px-4 focus:ring-2 focus:ring-blue-500 outline-none`}
+                                className={`w-full bg-white dark:bg-slate-800 border ${newEmail.toLowerCase() === invitedUser?.email.toLowerCase() ? 'border-primary-500' : 'border-slate-300 dark:border-slate-600'} rounded-md py-3 px-4 focus:ring-2 focus:ring-green-500 outline-none text-slate-900 dark:text-white`}
                                 placeholder="Confirme seu email"
                                 required
                             />
                       </div>
 
-                      <Button type="submit" fullWidth className="mt-4 bg-blue-600 text-white hover:bg-blue-700 rounded-full">Entrar na Família</Button>
+                      <Button type="submit" fullWidth className="mt-4">Entrar na Família</Button>
                   </form>
               )}
           </div>
@@ -268,21 +268,21 @@ export const Login: React.FC = () => {
       {/* --- STATE: LANDING --- */}
       {!isAuthLoading && viewStage === 'LANDING' && (
         <div className="flex flex-col items-center flex-1 justify-center animate-fade-in">
-            <div className="w-20 h-20 bg-emerald-50 rounded-2xl flex items-center justify-center text-emerald-600 mb-6 shadow-sm border border-emerald-100">
+            <div className="w-20 h-20 bg-primary-50 dark:bg-primary-900/30 rounded-2xl flex items-center justify-center text-primary-600 dark:text-primary-400 mb-6 shadow-sm border border-primary-100 dark:border-primary-800">
                 <Icon name="savings" size={40} filled />
             </div>
             
-            <h1 className="text-2xl font-bold text-slate-800 mb-2 tracking-tight">UniFinan</h1>
-            <p className="text-slate-500 text-center mb-8 text-sm leading-relaxed max-w-[260px]">
+            <h1 className="text-2xl font-bold text-slate-800 dark:text-white mb-2 tracking-tight">UniFinan</h1>
+            <p className="text-slate-800 dark:text-slate-200 text-center mb-8 text-sm leading-relaxed max-w-[260px]">
                 Controle financeiro inteligente para casais que sonham juntos.
             </p>
 
             <button 
                 onClick={handleGoogleLogin}
                 disabled={isAuthLoading}
-                className="w-full flex items-center justify-center gap-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium py-3 px-4 rounded-full transition-all shadow-sm active:scale-95 group relative overflow-hidden disabled:opacity-70 disabled:cursor-not-allowed"
+                className="w-full flex items-center justify-center gap-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium py-3 px-4 rounded-full transition-all shadow-sm active:scale-95 group relative overflow-hidden disabled:opacity-70 disabled:cursor-not-allowed"
             >
-                <div className="absolute inset-0 w-full h-full bg-slate-50 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                <div className="absolute inset-0 w-full h-full bg-slate-50 dark:bg-slate-700 opacity-0 group-hover:opacity-100 transition-opacity"></div>
                 <div className="relative flex items-center gap-3">
                     <GoogleLogo />
                     <span>Entrar com Google</span>
@@ -290,13 +290,13 @@ export const Login: React.FC = () => {
             </button>
             
             {/* Show "Ambiente Seguro" text only in Real Mode to assure users, or "Simulado" in Demo */}
-            <p className="mt-8 text-[10px] text-slate-400 text-center">
+            <p className="mt-8 text-[10px] text-slate-400 dark:text-slate-800 text-center">
                 {isDemoMode ? 'Ambiente seguro simulado.' : 'Login seguro via Supabase Auth.'}
             </p>
             
             {/* Link to trigger email login manual flow */}
             {!isDemoMode && (
-                <button onClick={() => setViewStage('CREATE_EMAIL')} className="mt-2 text-xs text-blue-600 hover:underline">
+                <button onClick={() => setViewStage('CREATE_EMAIL')} className="mt-2 text-xs text-primary-600 dark:text-primary-400 hover:underline">
                     Ou entrar com email
                 </button>
             )}
@@ -307,7 +307,7 @@ export const Login: React.FC = () => {
       {!isAuthLoading && viewStage === 'CHOOSER' && isDemoMode && (
           <div className="flex flex-col flex-1 animate-fade-in">
               <div className="text-center mb-6">
-                 <h2 className="text-xl font-medium text-slate-800">Escolha uma conta</h2>
+                 <h2 className="text-xl font-medium text-slate-800 dark:text-white">Escolha uma conta</h2>
               </div>
 
               <div className="flex-1 overflow-y-auto max-h-[300px] -mx-8 px-8 space-y-1">
@@ -315,32 +315,32 @@ export const Login: React.FC = () => {
                     <div 
                        key={acc.id}
                        onClick={() => executeDemoLogin(acc)}
-                       className="w-full py-3 flex items-center gap-4 hover:bg-slate-50 p-2 rounded-xl transition-colors cursor-pointer group relative"
+                       className="w-full py-3 flex items-center gap-4 hover:bg-slate-50 dark:hover:bg-slate-800 p-2 rounded-xl transition-colors cursor-pointer group relative"
                     >
-                       <img src={acc.avatar} alt={acc.name} className="w-10 h-10 rounded-full border border-slate-100 shadow-sm" />
+                       <img src={acc.avatar} alt={acc.name} className="w-10 h-10 rounded-full border border-slate-100 dark:border-slate-700 shadow-sm" />
                        <div className="flex-1">
-                          <p className="font-bold text-slate-700 text-sm group-hover:text-slate-900">{acc.name}</p>
-                          <p className="text-xs text-slate-500">{acc.email}</p>
+                          <p className="font-bold text-slate-700 dark:text-slate-200 text-sm group-hover:text-slate-900 dark:group-hover:text-white">{acc.name}</p>
+                          <p className="text-xs text-slate-800 dark:text-slate-200">{acc.email}</p>
                        </div>
                        <button 
                             onClick={(e) => removeAccount(e, acc.id)}
-                            className="p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors"
+                            className="p-2 text-slate-400 dark:text-slate-800 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors"
                        >
                            <Icon name="close" size={16} />
                        </button>
                     </div>
                  ))}
                  
-                 <div className="border-t border-slate-100 my-2 pt-2"></div>
+                 <div className="border-t border-slate-100 dark:border-slate-700 my-2 pt-2"></div>
 
                  <button 
                    onClick={() => { setNewEmail(''); setNewName(''); setViewStage('CREATE_EMAIL'); }}
-                   className="w-full py-3 flex items-center gap-4 hover:bg-slate-50 p-2 rounded-xl transition-colors text-left"
+                   className="w-full py-3 flex items-center gap-4 hover:bg-slate-50 dark:hover:bg-slate-800 p-2 rounded-xl transition-colors text-left"
                  >
-                    <div className="w-10 h-10 rounded-full flex items-center justify-center bg-slate-100 text-slate-600">
+                    <div className="w-10 h-10 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-200">
                        <Icon name="person_add" size={20} />
                     </div>
-                    <p className="font-medium text-slate-700 text-sm">Adicionar outra conta</p>
+                    <p className="font-medium text-slate-700 dark:text-slate-200 text-sm">Adicionar outra conta</p>
                  </button>
               </div>
           </div>
@@ -354,7 +354,7 @@ export const Login: React.FC = () => {
                     <GoogleLogo />
                  </div>
                  <h2 className="text-2xl font-medium text-slate-900">Fazer login</h2>
-                 <p className="text-base text-slate-600 mt-2">{isDemoMode ? 'Use sua Conta do Google' : 'Receba um link de acesso'}</p>
+                 <p className="text-base text-slate-800 mt-2">{isDemoMode ? 'Use sua Conta do Google' : 'Receba um link de acesso'}</p>
               </div>
 
               <div className="flex-1 space-y-8">
@@ -364,17 +364,17 @@ export const Login: React.FC = () => {
                        id="email_input"
                        value={newEmail}
                        onChange={e => setNewEmail(e.target.value)}
-                       className="peer w-full h-14 bg-white border border-slate-300 rounded px-3 pt-4 text-base text-slate-900 focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 placeholder-transparent transition-all"
+                       className="peer w-full h-14 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded px-3 pt-4 text-base text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 placeholder-transparent transition-all"
                        placeholder="Email"
                        autoFocus
                        required
                     />
                     <label 
                         htmlFor="email_input"
-                        className="absolute left-3 top-4 text-base text-slate-500 transition-all 
-                                   peer-placeholder-shown:text-base peer-placeholder-shown:top-4 peer-placeholder-shown:text-slate-500 
+                        className="absolute left-3 top-4 text-base text-slate-800 dark:text-slate-200 transition-all 
+                                   peer-placeholder-shown:text-base peer-placeholder-shown:top-4 peer-placeholder-shown:text-slate-800 dark:peer-placeholder-shown:text-slate-400 
                                    peer-focus:top-1 peer-focus:text-xs peer-focus:text-blue-600 
-                                   bg-white px-1 pointer-events-none"
+                                   bg-white dark:bg-slate-800 px-1 pointer-events-none"
                     >
                        Email ou telefone
                     </label>
@@ -386,17 +386,17 @@ export const Login: React.FC = () => {
                      </div>
                  )}
 
-                 <div className="text-sm text-slate-600">
+                 <div className="text-sm text-slate-800">
                     {!isDemoMode && 'Enviaremos um Magic Link seguro para seu email.'}
                     {isDemoMode && <span>Não está no seu computador? Use o modo Convidado para fazer login com privacidade. <span className="text-blue-700 font-bold cursor-pointer">Saiba mais</span></span>}
                  </div>
               </div>
 
               <div className="flex justify-between items-center mt-10">
-                 <button type="button" onClick={() => setViewStage(savedAccounts.length > 0 && isDemoMode ? 'CHOOSER' : 'LANDING')} className="text-blue-600 font-bold text-sm hover:bg-blue-50 px-4 py-2 rounded transition-colors">
+                 <button type="button" onClick={() => setViewStage(savedAccounts.length > 0 && isDemoMode ? 'CHOOSER' : 'LANDING')} className="text-blue-600 dark:text-blue-400 font-bold text-sm hover:bg-blue-50 dark:hover:bg-blue-900/20 px-4 py-2 rounded transition-colors">
                     {isDemoMode && savedAccounts.length > 0 ? 'Tentar outra conta' : 'Voltar'}
                  </button>
-                 <button type="submit" className="bg-blue-600 text-white font-bold text-sm px-6 py-2 rounded-full hover:bg-blue-700 shadow-sm transition-colors">
+                 <button type="submit" className="bg-blue-600 dark:bg-blue-700 text-white font-bold text-sm px-6 py-2 rounded-full hover:bg-blue-700 dark:hover:bg-blue-800 shadow-sm transition-colors">
                     Avançar
                  </button>
               </div>
@@ -410,11 +410,11 @@ export const Login: React.FC = () => {
                  <div className="flex justify-center mb-4">
                     <GoogleLogo />
                  </div>
-                 <h2 className="text-2xl font-medium text-slate-900">Bem-vindo(a)</h2>
-                 <div className="flex items-center justify-center gap-2 mt-2 py-1 px-3 border border-slate-300 rounded-full w-fit mx-auto cursor-pointer hover:bg-slate-50 transition-colors" onClick={() => setViewStage('CREATE_EMAIL')}>
-                    <Icon name="account_circle" size={18} className="text-slate-600" />
-                    <span className="text-sm font-medium text-slate-700">{newEmail}</span>
-                    <Icon name="keyboard_arrow_down" size={18} className="text-slate-600" />
+                 <h2 className="text-2xl font-medium text-slate-900 dark:text-white">Bem-vindo(a)</h2>
+                 <div className="flex items-center justify-center gap-2 mt-2 py-1 px-3 border border-slate-300 dark:border-slate-600 rounded-full w-fit mx-auto cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors" onClick={() => setViewStage('CREATE_EMAIL')}>
+                    <Icon name="account_circle" size={18} className="text-slate-800 dark:text-slate-200" />
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{newEmail}</span>
+                    <Icon name="keyboard_arrow_down" size={18} className="text-slate-800 dark:text-slate-200" />
                  </div>
               </div>
 
@@ -425,28 +425,28 @@ export const Login: React.FC = () => {
                        id="name_input"
                        value={newName}
                        onChange={e => setNewName(e.target.value)}
-                       className="peer w-full h-14 bg-white border border-slate-300 rounded px-3 pt-4 text-base text-slate-900 focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 placeholder-transparent transition-all"
+                       className="peer w-full h-14 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded px-3 pt-4 text-base text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 placeholder-transparent transition-all"
                        placeholder="Nome"
                        autoFocus
                        required
                     />
                     <label 
                         htmlFor="name_input"
-                        className="absolute left-3 top-4 text-base text-slate-500 transition-all 
-                                   peer-placeholder-shown:text-base peer-placeholder-shown:top-4 peer-placeholder-shown:text-slate-500 
+                        className="absolute left-3 top-4 text-base text-slate-800 dark:text-slate-200 transition-all 
+                                   peer-placeholder-shown:text-base peer-placeholder-shown:top-4 peer-placeholder-shown:text-slate-800 dark:peer-placeholder-shown:text-slate-400 
                                    peer-focus:top-1 peer-focus:text-xs peer-focus:text-blue-600 
-                                   bg-white px-1 pointer-events-none"
+                                   bg-white dark:bg-slate-800 px-1 pointer-events-none"
                     >
                        Seu nome completo
                     </label>
                  </div>
-                 <p className="text-sm text-slate-600">
+                 <p className="text-sm text-slate-800 dark:text-slate-200">
                     Como devemos chamar você no aplicativo?
                  </p>
               </div>
 
               <div className="flex justify-end mt-10">
-                 <button type="submit" className="bg-blue-600 text-white font-bold text-sm px-6 py-2 rounded-full hover:bg-blue-700 shadow-sm transition-colors">
+                 <button type="submit" className="bg-blue-600 dark:bg-blue-700 text-white font-bold text-sm px-6 py-2 rounded-full hover:bg-blue-700 dark:hover:bg-blue-800 shadow-sm transition-colors">
                     Entrar
                  </button>
               </div>

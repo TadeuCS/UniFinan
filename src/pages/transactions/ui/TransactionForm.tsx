@@ -2,9 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '@app/providers/AppProvider';
-import { Button } from '@shared/ui';
-import { Icon } from '@shared/ui';
-import { Modal } from '@shared/ui';
+import { Button, Icon, IconButton, Modal, Switch, CategorySelector, SegmentedControl } from '@shared/ui';
 import { RecurrenceFrequency, TransactionType, TransactionOptions } from '@shared/types';
 import { analyzeReceiptImage } from '@shared/api/geminiService';
 
@@ -167,26 +165,20 @@ export const TransactionForm: React.FC = () => {
       {/* --- HERO HEADER (Amount) --- */}
       <div className={`${getHeaderColor()} text-white p-6 pb-12 rounded-b-[2.5rem] shadow-lg relative transition-colors duration-300`}>
           <div className="flex justify-between items-center mb-6">
-              <button onClick={() => navigate(-1)} className="p-2 bg-white/20 rounded-full hover:bg-white/30 backdrop-blur-sm transition-colors">
-                  <Icon name="arrow_back" size={24} />
-              </button>
+              <IconButton icon="arrow_back" onClick={() => navigate(-1)} variant="ghost" size="md" className="bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white" />
               
-              <div className="flex bg-black/20 p-1 rounded-xl backdrop-blur-sm">
-                  {(['EXPENSE', 'INCOME', 'TRANSFER'] as const).map(t => (
-                      <button 
-                        key={t} 
-                        onClick={() => setType(t)}
-                        disabled={paymentMethod === 'CREDIT_CARD' && t !== 'EXPENSE'}
-                        className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${type === t ? 'bg-white text-slate-800 shadow-sm' : 'text-white/70 hover:text-white'}`}
-                      >
-                          {t === 'EXPENSE' ? 'Despesa' : t === 'INCOME' ? 'Receita' : 'Transf.'}
-                      </button>
-                  ))}
-              </div>
+              <SegmentedControl
+                  options={[
+                      { value: 'EXPENSE', label: 'Despesa', disabled: false },
+                      { value: 'INCOME', label: 'Receita', disabled: false },
+                      { value: 'TRANSFER', label: 'Transf.', disabled: paymentMethod === 'CREDIT_CARD' },
+                  ]}
+                  value={type}
+                  onChange={(val) => setType(val as TransactionType)}
+                  variant="dark"
+              />
 
-              <button onClick={() => fileInputRef.current?.click()} className="p-2 bg-white/20 rounded-full hover:bg-white/30 backdrop-blur-sm transition-colors">
-                  <Icon name={isScanning ? "hourglass_empty" : "qr_code_scanner"} size={24} />
-              </button>
+              <IconButton icon={isScanning ? "hourglass_empty" : "qr_code_scanner"} onClick={() => fileInputRef.current?.click()} variant="ghost" size="md" className="bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white" />
               <input ref={fileInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleFileChange} />
           </div>
 
@@ -214,7 +206,7 @@ export const TransactionForm: React.FC = () => {
               
               {/* Description */}
               <div className="flex items-center gap-4 border-b border-slate-100 dark:border-slate-800 pb-2">
-                  <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-xl text-slate-500">
+                  <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-xl text-slate-800">
                       <Icon name="edit" size={24} />
                   </div>
                   <div className="flex-1">
@@ -228,37 +220,18 @@ export const TransactionForm: React.FC = () => {
                   </div>
               </div>
 
-              {/* Category Scroller */}
+              {/* Category Selector */}
               {type !== 'TRANSFER' && (
                   <div>
                       <label className="block text-xs font-bold text-slate-400 uppercase mb-3">Categoria</label>
-                      <div className="flex gap-4 overflow-x-auto pb-4 -mx-2 px-2 no-scrollbar snap-x">
-                          {categories.filter(c => c.type === type).map(cat => (
-                              <button 
-                                  key={cat.id} 
-                                  type="button" 
-                                  onClick={() => setCategoryId(cat.id)}
-                                  className={`flex flex-col items-center gap-2 min-w-[72px] snap-start group transition-all`}
-                              >
-                                  <div className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-all shadow-sm ${categoryId === cat.id ? 'bg-slate-800 dark:bg-white text-white dark:text-slate-900 scale-110 shadow-md' : 'bg-slate-50 dark:bg-slate-800 text-slate-400 dark:text-slate-500 group-hover:bg-slate-100 dark:group-hover:bg-slate-700'}`}>
-                                      <Icon name={cat.icon} size={26} />
-                                  </div>
-                                  <span className={`text-[10px] font-bold truncate w-full text-center ${categoryId === cat.id ? 'text-slate-800 dark:text-white' : 'text-slate-400'}`}>
-                                      {cat.name}
-                                  </span>
-                              </button>
-                          ))}
-                          <button 
-                              type="button"
-                              onClick={() => setIsCategoryModalOpen(true)} 
-                              className="flex flex-col items-center gap-2 min-w-[72px] snap-start group"
-                          >
-                              <div className="w-14 h-14 rounded-2xl flex items-center justify-center bg-slate-50 dark:bg-slate-800 text-slate-400 border-2 border-dashed border-slate-200 dark:border-slate-700">
-                                  <Icon name="add" size={26} />
-                              </div>
-                              <span className="text-[10px] font-bold text-slate-400">Nova</span>
-                          </button>
-                      </div>
+                      <CategorySelector
+                          categories={categories.filter(c => c.type === type)}
+                          selected={categoryId}
+                          onSelect={setCategoryId}
+                          allowAdd
+                          onAddNew={() => setIsCategoryModalOpen(true)}
+                          addLabel="Nova"
+                      />
                   </div>
               )}
 
@@ -270,7 +243,7 @@ export const TransactionForm: React.FC = () => {
                           type="date" 
                           value={date} 
                           onChange={e => setDate(e.target.value)}
-                          className="w-full bg-slate-50 dark:bg-slate-800 rounded-xl p-3 text-sm font-bold text-slate-700 dark:text-white outline-none focus:ring-2 focus:ring-slate-200 dark:focus:ring-slate-700"
+                          className="w-full bg-white dark:bg-slate-800 rounded-xl p-3 text-sm font-bold text-slate-700 dark:text-white outline-none focus:ring-2 focus:ring-slate-200 dark:focus:ring-slate-700"
                       />
                   </div>
                   
@@ -291,7 +264,7 @@ export const TransactionForm: React.FC = () => {
                                           setAccountId(val);
                                       }
                                   }}
-                                  className="w-full bg-slate-50 dark:bg-slate-800 rounded-xl p-3 text-sm font-bold text-slate-700 dark:text-white outline-none focus:ring-2 focus:ring-slate-200 dark:focus:ring-slate-700 appearance-none"
+                                  className="w-full bg-white dark:bg-slate-800 rounded-xl p-3 text-sm font-bold text-slate-700 dark:text-white outline-none focus:ring-2 focus:ring-slate-200 dark:focus:ring-slate-700 appearance-none"
                               >
                                   <optgroup label="Contas">
                                       {accounts.map(acc => <option key={acc.id} value={acc.id}>{acc.name}</option>)}
@@ -321,14 +294,12 @@ export const TransactionForm: React.FC = () => {
                               <Icon name="check" size={16} />
                           </div>
                           <div>
-                              <p className={`text-sm font-bold ${isCompleted ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400'}`}>
+                              <p className={`text-sm font-bold ${isCompleted ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}`}>
                                   {isCompleted ? 'Efetivado' : 'Pendente (Agendado)'}
                               </p>
                           </div>
                       </div>
-                      <div className={`w-10 h-6 rounded-full p-1 transition-colors ${isCompleted ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
-                          <div className={`w-4 h-4 bg-white rounded-full shadow-sm transform transition-transform ${isCompleted ? 'translate-x-4' : ''}`} />
-                      </div>
+                      <Switch checked={isCompleted} onChange={setIsCompleted} activeColor="emerald" />
                   </div>
               )}
           </div>
@@ -338,7 +309,7 @@ export const TransactionForm: React.FC = () => {
               <button 
                   type="button"
                   onClick={() => setShowAdvanced(!showAdvanced)}
-                  className="text-xs font-bold text-slate-400 flex items-center gap-1 hover:text-slate-600 transition-colors"
+                  className="text-xs font-bold text-slate-400 flex items-center gap-1 hover:text-slate-800 transition-colors"
               >
                   {showAdvanced ? 'Menos Opções' : 'Mais Opções (Repetição, Parcelamento)'}
                   <Icon name={showAdvanced ? "expand_less" : "expand_more"} size={16} />
@@ -350,23 +321,21 @@ export const TransactionForm: React.FC = () => {
               <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800 animate-slide-down">
                   <div className="flex items-center justify-between mb-4">
                       <span className="text-sm font-bold text-slate-700 dark:text-white">Repetir Lançamento?</span>
-                      <div onClick={() => setIsRecurringMode(!isRecurringMode)} className={`w-12 h-7 rounded-full p-1 cursor-pointer transition-colors ${isRecurringMode ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-600'}`}>
-                          <div className={`w-5 h-5 bg-white rounded-full shadow-sm transform transition-transform ${isRecurringMode ? 'translate-x-5' : ''}`} />
-                      </div>
+                      <Switch checked={isRecurringMode} onChange={setIsRecurringMode} size="lg" activeColor="indigo" />
                   </div>
 
                   {isRecurringMode && (
                       <div className="space-y-4">
                           <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-                              <button type="button" onClick={() => setRecurrenceType('INSTALLMENT')} className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${recurrenceType === 'INSTALLMENT' ? 'bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white' : 'text-slate-500'}`}>Parcelado (x Vezes)</button>
-                              <button type="button" onClick={() => setRecurrenceType('RECURRING')} className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${recurrenceType === 'RECURRING' ? 'bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white' : 'text-slate-500'}`}>Fixo (Assinatura)</button>
+                              <button type="button" onClick={() => setRecurrenceType('INSTALLMENT')} className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${recurrenceType === 'INSTALLMENT' ? 'bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white' : 'text-slate-800'}`}>Parcelado (x Vezes)</button>
+                              <button type="button" onClick={() => setRecurrenceType('RECURRING')} className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${recurrenceType === 'RECURRING' ? 'bg-white dark:bg-slate-700 shadow-sm text-slate-800 dark:text-white' : 'text-slate-800'}`}>Fixo (Assinatura)</button>
                           </div>
                           
                           {recurrenceType === 'INSTALLMENT' && (
                               <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
-                                  <button type="button" onClick={() => setOccurrences(Math.max(2, occurrences - 1))} className="w-8 h-8 bg-white dark:bg-slate-700 rounded-lg shadow-sm flex items-center justify-center text-slate-600 dark:text-white"><Icon name="remove" size={16}/></button>
+                                  <button type="button" onClick={() => setOccurrences(Math.max(2, occurrences - 1))} className="w-8 h-8 bg-white dark:bg-slate-700 rounded-lg shadow-sm flex items-center justify-center text-slate-800 dark:text-white"><Icon name="remove" size={16}/></button>
                                   <span className="font-bold text-slate-800 dark:text-white">{occurrences} Parcelas</span>
-                                  <button type="button" onClick={() => setOccurrences(Math.min(60, occurrences + 1))} className="w-8 h-8 bg-white dark:bg-slate-700 rounded-lg shadow-sm flex items-center justify-center text-slate-600 dark:text-white"><Icon name="add" size={16}/></button>
+                                  <button type="button" onClick={() => setOccurrences(Math.min(60, occurrences + 1))} className="w-8 h-8 bg-white dark:bg-slate-700 rounded-lg shadow-sm flex items-center justify-center text-slate-800 dark:text-white"><Icon name="add" size={16}/></button>
                               </div>
                           )}
 
@@ -380,7 +349,7 @@ export const TransactionForm: React.FC = () => {
                                           className={`py-2 text-xs font-bold rounded-xl border transition-all ${
                                               frequency === freq 
                                               ? 'bg-indigo-50 border-indigo-200 text-indigo-700 dark:bg-indigo-900/30 dark:border-indigo-700 dark:text-indigo-300' 
-                                              : 'bg-slate-50 border-slate-100 text-slate-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400'
+                                              : 'bg-slate-50 border-slate-100 text-slate-800 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200'
                                           }`}
                                       >
                                           {freq === 'DAILY' ? 'Diário' : freq === 'WEEKLY' ? 'Semanal' : freq === 'MONTHLY' ? 'Mensal' : 'Anual'}
@@ -406,13 +375,13 @@ export const TransactionForm: React.FC = () => {
               <input 
                   value={newCatName} 
                   onChange={e => setNewCatName(e.target.value)} 
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3" 
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-slate-700 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-800" 
                   placeholder="Nome da Categoria" 
                   autoFocus
               />
               <Button onClick={() => { 
                   if(newCatName) { 
-                      addCategory({ name: newCatName, icon: 'category', color: 'bg-slate-100 text-slate-600', type: type as any });
+                      addCategory({ name: newCatName, icon: 'category', color: 'bg-slate-100 text-slate-800', type: type as any });
                       setIsCategoryModalOpen(false); 
                       setNewCatName('');
                   } 

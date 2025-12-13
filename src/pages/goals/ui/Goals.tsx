@@ -123,11 +123,11 @@ export const Goals: React.FC = () => {
   return (
     <div className="space-y-6 pb-20 animate-fade-in">
       <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold text-slate-800">Sonhos & Metas</h2>
+        <h2 className="text-2xl font-bold text-slate-800 dark:text-white">Sonhos & Metas</h2>
         {isAdmin && (
             <button 
             onClick={() => setIsModalOpen(true)}
-            className="bg-indigo-50 hover:bg-indigo-100 text-indigo-600 px-4 py-2 rounded-xl text-sm font-bold transition-colors flex items-center gap-2"
+            className="bg-indigo-50 dark:bg-indigo-900/20 hover:bg-indigo-100 dark:hover:bg-indigo-800/30 text-indigo-600 dark:text-indigo-400 px-4 py-2 rounded-xl text-sm font-bold transition-colors flex items-center gap-2"
             >
             <Icon name="add" size={18} />
             Novo Sonho
@@ -136,55 +136,55 @@ export const Goals: React.FC = () => {
       </div>
 
       {goals.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-3xl border border-dashed border-slate-200 flex flex-col items-center">
-          <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4 text-slate-300">
-             <Icon name="flag" size={32} />
-          </div>
-          <h3 className="font-bold text-slate-700">Nenhum sonho registrado</h3>
-          <p className="text-slate-500 text-sm mb-6">Que tal planejar sua próxima viagem ou a casa própria?</p>
-          {isAdmin && <Button onClick={() => setIsModalOpen(true)}>Criar Primeiro Objetivo</Button>}
+        <div className="bg-white dark:bg-slate-800 rounded-3xl border border-dashed border-slate-200 dark:border-slate-700">
+          <EmptyState
+            icon="flag"
+            title="Nenhum sonho registrado"
+            description="Que tal planejar sua próxima viagem ou a casa própria?"
+            action={isAdmin ? <Button onClick={() => setIsModalOpen(true)}>Criar Primeiro Objetivo</Button> : undefined}
+          />
         </div>
       ) : (
         <div className="space-y-4">
           {goals.map(goal => {
             const progress = Math.min((goal.currentAmount / goal.targetAmount) * 100, 100);
             return (
-              <div key={goal.id} className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 relative overflow-hidden transition-all active:scale-98">
+              <div key={goal.id} className="bg-white dark:bg-slate-800 p-5 rounded-3xl shadow-sm dark:shadow-black/20 border border-slate-100 dark:border-slate-700 relative overflow-hidden transition-all active:scale-98">
                  <div className="flex justify-between items-start mb-4 relative z-10">
                    <div className="flex gap-4">
-                     <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shadow-sm">
+                     <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shadow-sm">
                        <Icon name={goal.icon} size={28} />
                      </div>
                      <div>
-                       <h3 className="font-bold text-slate-800">{goal.name}</h3>
-                       <p className="text-xs text-slate-500 flex items-center gap-1">
+                       <h3 className="font-bold text-slate-800 dark:text-white">{goal.name}</h3>
+                       <p className="text-xs text-slate-800 dark:text-slate-200 flex items-center gap-1">
                          <Icon name="event" size={12} />
                          Alvo: {new Date(goal.deadline).toLocaleDateString()}
                        </p>
                      </div>
                    </div>
                    <div className="text-right">
-                     <span className="text-sm font-bold text-slate-700 block">{Math.round(progress)}%</span>
+                     <span className="text-sm font-bold text-slate-700 dark:text-white block">{Math.round(progress)}%</span>
                    </div>
                  </div>
                  
                  <div className="relative z-10">
                    <div className="flex justify-between text-xs mb-2 font-medium">
-                      <span className="text-emerald-600">Guardado: R$ {goal.currentAmount.toLocaleString('pt-BR')}</span>
-                      <span className="text-slate-400">Meta: R$ {goal.targetAmount.toLocaleString('pt-BR')}</span>
+                      <span className="text-emerald-600 dark:text-emerald-400">Guardado: R$ {goal.currentAmount.toLocaleString('pt-BR')}</span>
+                      <span className="text-slate-400 dark:text-slate-800">Meta: R$ {goal.targetAmount.toLocaleString('pt-BR')}</span>
                    </div>
-                   <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mb-3">
+                   <div className="w-full bg-slate-100 dark:bg-slate-700 h-2.5 rounded-full overflow-hidden mb-3">
                       <div className="bg-gradient-to-r from-indigo-500 to-purple-500 h-full rounded-full transition-all duration-500" style={{ width: `${progress}%` }}></div>
                    </div>
                    
                    <div className="flex justify-between items-center mt-4">
-                        <div className="flex items-center gap-2 text-xs text-indigo-600 bg-indigo-50 p-2 rounded-lg">
+                        <div className="flex items-center gap-2 text-xs text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 p-2 rounded-lg">
                             <Icon name="savings" size={16} />
                             <span>Meta: <strong>R$ {goal.monthlyContribution.toLocaleString('pt-BR')} / mês</strong></span>
                         </div>
                         <button 
                             onClick={(e) => { e.stopPropagation(); openContributionModal(goal); }}
-                            className="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-md shadow-indigo-200 active:bg-indigo-700 flex items-center gap-1"
+                            className="bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-700 dark:hover:bg-indigo-800 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-md shadow-indigo-200 dark:shadow-indigo-900/50 active:bg-indigo-700 dark:active:bg-indigo-800 flex items-center gap-1"
                         >
                             <Icon name="payments" size={16} />
                             Investir
@@ -193,7 +193,7 @@ export const Goals: React.FC = () => {
                  </div>
                  
                  {/* Decorative background blob */}
-                 <div className="absolute -bottom-10 -right-10 w-32 h-32 bg-indigo-500/5 rounded-full blur-2xl"></div>
+                 <div className="absolute -bottom-10 -right-10 w-32 h-32 bg-indigo-500/5 dark:bg-indigo-500/10 rounded-full blur-2xl"></div>
               </div>
             );
           })}
@@ -201,14 +201,14 @@ export const Goals: React.FC = () => {
       )}
 
       {goals.length > 0 && (
-        <div className="bg-emerald-50 border border-emerald-100 p-6 rounded-3xl text-center shadow-sm">
+        <div className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800 p-6 rounded-3xl text-center shadow-sm">
           <div className="flex justify-center mb-2">
-            <div className="bg-white p-2 rounded-full shadow-sm">
-               <Icon name="psychology" className="text-emerald-600" size={24} />
+            <div className="bg-white dark:bg-slate-800 p-2 rounded-full shadow-sm">
+               <Icon name="psychology" className="text-emerald-600 dark:text-emerald-400" size={24} />
             </div>
           </div>
-          <h3 className="font-bold text-emerald-800 mb-1">Dica da IA</h3>
-          <p className="text-xs text-emerald-700 leading-relaxed">
+          <h3 className="font-bold text-emerald-800 dark:text-emerald-200 mb-1">Dica da IA</h3>
+          <p className="text-xs text-emerald-700 dark:text-emerald-300 leading-relaxed">
             Com base nos seus gastos, se você reduzir R$ 50 em "Lazer", alcançará a meta "{goals[0]?.name}" 1 mês antes do previsto!
           </p>
         </div>
@@ -220,7 +220,7 @@ export const Goals: React.FC = () => {
            
            {/* Icon Picker */}
            <div>
-             <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Qual é o objetivo?</label>
+             <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2">Qual é o objetivo?</label>
              <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
                {GOAL_ICONS.map(icon => (
                  <button
@@ -230,7 +230,7 @@ export const Goals: React.FC = () => {
                    className={`flex-shrink-0 w-12 h-12 rounded-xl flex items-center justify-center transition-all ${
                      selectedIcon === icon 
                        ? 'bg-indigo-600 text-white shadow-md scale-105' 
-                       : 'bg-slate-100 text-slate-400 hover:bg-slate-200'
+                       : 'bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-800 hover:bg-slate-200 dark:hover:bg-slate-600'
                    }`}
                  >
                    <Icon name={icon} size={24} />
@@ -240,25 +240,25 @@ export const Goals: React.FC = () => {
            </div>
 
            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Nome da Meta</label>
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2">Nome da Meta</label>
               <input 
                 value={name} 
                 onChange={e => setName(e.target.value)} 
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800" 
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl p-3 text-slate-800 dark:text-white" 
                 placeholder="Ex: Viagem para Europa" 
                 required 
               />
            </div>
 
            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Quanto custa esse sonho?</label>
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2">Quanto custa esse sonho?</label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">R$</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-800 font-bold">R$</span>
                 <input 
                   type="number" 
                   value={targetAmount} 
                   onChange={e => setTargetAmount(e.target.value)} 
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 pl-10 text-slate-800 font-bold" 
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl p-3 pl-10 text-slate-800 dark:text-white font-bold" 
                   placeholder="0,00" 
                   required 
                 />
@@ -266,20 +266,20 @@ export const Goals: React.FC = () => {
            </div>
 
            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Quanto guardar por mês?</label>
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2">Quanto guardar por mês?</label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">R$</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-800 font-bold">R$</span>
                 <input 
                   type="number" 
                   value={monthlyContribution} 
                   onChange={e => setMonthlyContribution(e.target.value)} 
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 pl-10 text-slate-800" 
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl p-3 pl-10 text-slate-800 dark:text-white" 
                   placeholder="0,00" 
                   required 
                 />
               </div>
               {simulationText && (
-                <div className="mt-2 p-3 bg-indigo-50 rounded-xl text-xs text-indigo-700 flex gap-2 items-start">
+                <div className="mt-2 p-3 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl text-xs text-indigo-700 dark:text-indigo-300 flex gap-2 items-start">
                    <Icon name="auto_awesome" size={16} className="mt-0.5 shrink-0" />
                    <span>{simulationText}</span>
                 </div>
@@ -287,12 +287,12 @@ export const Goals: React.FC = () => {
            </div>
 
            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Data Limite (Deadline)</label>
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2">Data Limite (Deadline)</label>
               <input 
                 type="date" 
                 value={deadline} 
                 onChange={e => setDeadline(e.target.value)} 
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800" 
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl p-3 text-slate-800 dark:text-white" 
                 required 
               />
            </div>
@@ -304,20 +304,20 @@ export const Goals: React.FC = () => {
       {/* CONTRIBUTION MODAL */}
       <Modal isOpen={isContributionModalOpen} onClose={() => setIsContributionModalOpen(false)} title={`Investir em "${selectedGoal?.name}"`}>
           <form onSubmit={handleContributionSubmit} className="space-y-4">
-              <div className="bg-amber-50 p-3 rounded-xl border border-amber-100 text-xs text-amber-800 mb-2">
+              <div className="bg-amber-50 dark:bg-amber-900/20 p-3 rounded-xl border border-amber-100 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200 mb-2">
                   <p className="font-bold mb-1 flex items-center gap-1"><Icon name="lock" size={14} /> Dinheiro Guardado</p>
                   O valor será transferido para sua conta de Investimento/Poupança e <strong>não aparecerá</strong> no seu saldo de transações do dia a dia.
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Valor do Aporte</label>
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2">Valor do Aporte</label>
                 <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">R$</span>
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-800 font-bold">R$</span>
                     <input 
                         type="number" step="0.01"
                         value={contributionAmount} 
                         onChange={e => setContributionAmount(e.target.value)} 
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 pl-10 text-slate-800 font-bold text-lg" 
+                        className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl p-3 pl-10 text-slate-800 dark:text-white font-bold text-lg" 
                         placeholder="0,00" 
                         required 
                     />
@@ -325,22 +325,22 @@ export const Goals: React.FC = () => {
               </div>
 
               <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Data do Lançamento</label>
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2">Data do Lançamento</label>
                   <input 
                     type="date" 
                     value={contributionDate} 
                     onChange={e => setContributionDate(e.target.value)} 
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800" 
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl p-3 text-slate-800 dark:text-white" 
                     required 
                   />
                </div>
 
               <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Debitar de (Origem)</label>
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2">Debitar de (Origem)</label>
                   <select 
                     value={sourceAccountId} 
                     onChange={e => setSourceAccountId(e.target.value)} 
-                    className="w-full bg-white border border-slate-200 rounded-xl p-3 text-slate-800"
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl p-3 text-slate-800 dark:text-white"
                     required
                   >
                       {accounts.filter(a => a.type === 'CHECKING' || a.type === 'CASH').map(acc => (
@@ -350,11 +350,11 @@ export const Goals: React.FC = () => {
               </div>
 
               <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Guardar em (Destino)</label>
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2">Guardar em (Destino)</label>
                   <select 
                     value={targetAccountId} 
                     onChange={e => setTargetAccountId(e.target.value)} 
-                    className="w-full bg-white border border-slate-200 rounded-xl p-3 text-slate-800"
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl p-3 text-slate-800 dark:text-white"
                     required
                   >
                       {accounts.map(acc => (
@@ -364,7 +364,7 @@ export const Goals: React.FC = () => {
                       ))}
                   </select>
                   {!hasInvestmentAccount && (
-                      <p className="text-[10px] text-red-400 mt-1">
+                      <p className="text-[10px] text-red-400 dark:text-red-300 mt-1">
                           Recomendado: Crie uma conta do tipo "Investimento" ou "Poupança" no menu Contas para separar seu dinheiro.
                       </p>
                   )}

@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '@app/providers/AppProvider';
-import { Icon } from '@shared/ui';
-import { Button } from '@shared/ui';
+import { Button, Icon, IconButton } from '@shared/ui';
 import { analyzeInvoicePDF } from '@shared/api/geminiService';
 
 export const InvoiceImport: React.FC = () => {
@@ -46,15 +45,13 @@ export const InvoiceImport: React.FC = () => {
     return (
         <div className="pb-20 space-y-6 animate-fade-in">
              <div className="flex items-center gap-4 mb-2">
-                <button onClick={() => navigate('/')} className="p-2 -ml-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300">
-                    <Icon name="arrow_back" size={24} />
-                </button>
+                <IconButton icon="arrow_back" onClick={() => navigate('/')} variant="ghost" size="md" className="-ml-2" aria-label="Voltar" />
                 <h2 className="text-xl font-bold text-slate-800 dark:text-white">Importar Fatura</h2>
             </div>
 
             <div className="bg-white dark:bg-slate-800 p-8 rounded-3xl border-2 border-dashed border-slate-300 dark:border-slate-700 text-center">
                  <Icon name="upload_file" size={48} className="text-slate-400 mx-auto mb-4" />
-                 <p className="text-sm text-slate-500 mb-4">Selecione o PDF da sua fatura.</p>
+                 <p className="text-sm text-slate-800 mb-4">Selecione o PDF da sua fatura.</p>
                  <input type="file" accept=".pdf" onChange={handleFile} className="hidden" id="pdf-upload" />
                  <label htmlFor="pdf-upload" className="inline-block bg-primary-100 text-primary-700 px-4 py-2 rounded-lg font-bold text-sm cursor-pointer">
                     {file ? file.name : 'Escolher Arquivo'}
@@ -74,11 +71,9 @@ export const InvoiceImport: React.FC = () => {
                         <div key={idx} className="bg-white dark:bg-slate-800 p-4 rounded-xl flex justify-between items-center shadow-sm">
                             <div>
                                 <p className="font-bold text-sm dark:text-white">{item.description}</p>
-                                <p className="text-xs text-slate-500">R$ {item.amount.toFixed(2)} - {item.categoryGuess}</p>
+                                <p className="text-xs text-slate-800">R$ {item.amount.toFixed(2)} - {item.categoryGuess}</p>
                             </div>
-                            <button onClick={() => confirmItem(item)} className="p-2 bg-emerald-100 text-emerald-600 rounded-full">
-                                <Icon name="check" size={18} />
-                            </button>
+                            <IconButton icon="check" onClick={() => confirmItem(item)} variant="success" size="sm" aria-label="Confirmar transação" />
                         </div>
                     ))}
                 </div>

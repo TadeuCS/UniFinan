@@ -1,5 +1,20 @@
 // UI Components Barrel Export
+export { Avatar } from './Avatar';
+export { Badge } from './Badge';
 export { Button } from './Button';
+export { Card } from './Card';
+export { CategorySelector } from './CategorySelector';
+export { DateNavigator } from './DateNavigator';
+export { EmptyState } from './EmptyState';
 export { Icon } from './Icon';
+export { IconButton } from './IconButton';
+export { IconSelect } from './IconSelect';
+export { Input } from './Input';
 export { Modal } from './Modal';
+export { SegmentedControl } from './SegmentedControl';
+export { Select } from './Select';
 export { Sidebar, SidebarContent } from './Sidebar';
+export { SkeletonTransaction, SkeletonTransactionList } from './SkeletonTransaction';
+export { StatCard } from './StatCard';
+export { Switch } from './Switch';
+export { ThemeToggle } from './ThemeToggle';

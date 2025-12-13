@@ -15,17 +15,17 @@ export const AccountsWidget: React.FC<{ accounts: Account[] }> = ({ accounts }) 
           <Link to="/accounts" className="text-primary-600 text-xs font-bold hover:underline">Ver Todas</Link>
       </div>
       <div className="flex md:flex-col gap-3 overflow-x-auto md:overflow-visible no-scrollbar pb-2 md:pb-0 snap-x">
-        {accounts.map(acc => {
+        {accounts.map((acc, index) => {
           const bankInfo = BANK_PROVIDERS.find(b => b.id === acc.bankProvider);
           return (
-            <Link to={`/edit-account/${acc.id}`} key={acc.id} className="snap-start min-w-[150px] md:w-full p-4 bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm dark:shadow-black/20 active:scale-95 transition-transform flex justify-between items-center group">
+            <Link to={`/edit-account/${acc.id}`} key={acc.id} className="snap-start min-w-[150px] md:w-full p-4 bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm dark:shadow-black/20 active:scale-95 transition-transform flex justify-between items-center group animate-slide-in-up" style={{ animationDelay: `${index * 100}ms` }}>
                <div className="flex items-center gap-3">
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold text-white shadow-sm group-hover:scale-110 transition-transform ${bankInfo?.color || 'bg-slate-400'}`}>
                      {bankInfo?.letter || '$'}
                   </div>
                   <div>
                       <span className="text-xs font-bold text-slate-700 dark:text-slate-200 block truncate max-w-[80px]">{acc.name}</span>
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500 block">{acc.type === 'CHECKING' ? 'Corrente' : 'Outra'}</span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-800 block">{acc.type === 'CHECKING' ? 'Corrente' : 'Outra'}</span>
                   </div>
                </div>
                <p className="font-bold text-slate-800 dark:text-white text-sm">R$ {acc.balance.toLocaleString('pt-BR', { compactDisplay: 'short', notation: 'compact' })}</p>
@@ -50,7 +50,7 @@ export const CreditCardsWidget: React.FC<{ creditCards: CreditCard[] }> = ({ cre
               </Link>
            </div>
            <div className="flex md:grid md:grid-cols-2 gap-4 overflow-x-auto md:overflow-visible no-scrollbar pb-4 px-1 flex-1 snap-x">
-              {creditCards.map(card => {
+              {creditCards.map((card, index) => {
                 const stats = getCardStats(card.id);
                 const percentage = (stats.openInvoiceAmount / card.limit) * 100;
                 
@@ -58,7 +58,8 @@ export const CreditCardsWidget: React.FC<{ creditCards: CreditCard[] }> = ({ cre
                   <Link 
                     to={`/edit-card/${card.id}`} 
                     key={card.id} 
-                    className={`snap-center min-w-[280px] md:min-w-0 h-[170px] md:h-auto rounded-3xl bg-gradient-to-br ${card.color} p-5 text-white flex flex-col justify-between shadow-lg shadow-slate-200 dark:shadow-black/50 relative overflow-hidden transition-all hover:translate-y-[-2px] active:scale-95`}
+                    className={`snap-center min-w-[280px] md:min-w-0 h-[170px] md:h-auto rounded-3xl bg-gradient-to-br ${card.color} dark:brightness-75 p-5 text-white flex flex-col justify-between shadow-lg shadow-slate-200 dark:shadow-black/50 relative overflow-hidden transition-all hover:translate-y-[-2px] active:scale-95 animate-slide-in-up`}
+                    style={{ animationDelay: `${index * 100}ms` }}
                   >
                      <div className="flex justify-between items-start relative z-10">
                         <div className="flex items-center gap-2">
@@ -109,9 +110,9 @@ export const BudgetsWidget: React.FC<{ budgetsData: any[] }> = ({ budgetsData })
                             <div className="flex justify-between items-center text-xs mb-1.5">
                                 <div className="flex items-center gap-2">
                                     <div className={`w-2 h-2 rounded-full ${progressColor}`}></div>
-                                    <span className="font-bold text-slate-700 dark:text-slate-300">{cat.name}</span>
+                                    <span className="font-bold text-slate-700 dark:text-slate-200">{cat.name}</span>
                                 </div>
-                                <span className={`font-bold ${cat.percentage >= 100 ? 'text-red-500' : 'text-slate-500'}`}>
+                                <span className={`font-bold ${cat.percentage >= 100 ? 'text-red-500' : 'text-slate-800'}`}>
                                     {cat.percentage.toFixed(0)}%
                                 </span>
                             </div>
@@ -136,6 +137,17 @@ export const BudgetsWidget: React.FC<{ budgetsData: any[] }> = ({ budgetsData })
 // --- EXPENSES CHART WIDGET ---
 const COLORS = ['#10b981', '#f59e0b', '#6366f1', '#ec4899', '#3b82f6'];
 
+const CustomTooltip = ({ active, payload }: any) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2 shadow-lg text-slate-800 dark:text-white text-xs font-bold">
+        R$ {payload[0].value.toFixed(2)}
+      </div>
+    );
+  }
+  return null;
+};
+
 export const ExpensesChartWidget: React.FC<{ pieData: any[], selectedDate: Date }> = ({ pieData, selectedDate }) => (
     <div className="h-full bg-white dark:bg-slate-800 p-5 rounded-[2rem] shadow-sm dark:shadow-black/20 border border-slate-100 dark:border-slate-700 flex flex-col">
         <h3 className="font-bold text-slate-700 dark:text-white mb-4 text-sm">
@@ -158,10 +170,7 @@ export const ExpensesChartWidget: React.FC<{ pieData: any[], selectedDate: Date 
                             <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} className="outline-none" />
                         ))}
                         </Pie>
-                        <Tooltip 
-                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px -2px rgba(0,0,0,0.1)', backgroundColor: '#fff', color: '#333', fontSize: '12px', fontWeight: 'bold' }}
-                            formatter={(value: number) => [`R$ ${value.toFixed(2)}`, '']}
-                        />
+                        <Tooltip content={<CustomTooltip />} />
                     </PieChart>
                 </ResponsiveContainer>
              </div>
@@ -169,7 +178,7 @@ export const ExpensesChartWidget: React.FC<{ pieData: any[], selectedDate: Date 
              {/* Legend */}
              <div className="flex flex-wrap gap-x-4 gap-y-2 mt-2 justify-center">
                 {pieData.slice(0, 4).map((entry, index) => (
-                    <div key={index} className="flex items-center gap-1.5 text-[10px] text-slate-600 dark:text-slate-400">
+                    <div key={index} className="flex items-center gap-1.5 text-[10px] text-slate-800 dark:text-slate-200">
                         <div className="w-2 h-2 rounded-full" style={{ backgroundColor: COLORS[index % COLORS.length] }}></div>
                         <span className="truncate max-w-[80px] font-medium">{entry.name}</span>
                     </div>

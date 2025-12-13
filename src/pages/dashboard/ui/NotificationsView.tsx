@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '@app/providers/AppProvider';
-import { Icon } from '@shared/ui';
+import { Icon, IconButton } from '@shared/ui';
 
 export const NotificationsView: React.FC = () => {
     const { notifications, markNotificationAsRead } = useApp();
@@ -25,16 +25,14 @@ export const NotificationsView: React.FC = () => {
     return (
         <div className="pb-20 space-y-4 animate-fade-in">
              <div className="flex items-center gap-4 mb-2">
-                <button onClick={() => navigate('/')} className="p-2 -ml-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300">
-                    <Icon name="arrow_back" size={24} />
-                </button>
+                <IconButton icon="arrow_back" onClick={() => navigate('/')} variant="ghost" size="md" className="-ml-2" />
                 <h2 className="text-xl font-bold text-slate-800 dark:text-white">Notificações</h2>
             </div>
 
             <div className="flex gap-2 pb-2 overflow-x-auto">
-                <button onClick={() => setFilter('ALL')} className={`px-4 py-1.5 rounded-full text-xs font-bold ${filter === 'ALL' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'}`}>Todas</button>
-                <button onClick={() => setFilter('UNREAD')} className={`px-4 py-1.5 rounded-full text-xs font-bold ${filter === 'UNREAD' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'}`}>Não lidas</button>
-                <button onClick={() => setFilter('WEEK')} className={`px-4 py-1.5 rounded-full text-xs font-bold ${filter === 'WEEK' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'}`}>Últimos 7 dias</button>
+                <button onClick={() => setFilter('ALL')} className={`px-4 py-1.5 rounded-full text-xs font-bold ${filter === 'ALL' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-800'}`}>Todas</button>
+                <button onClick={() => setFilter('UNREAD')} className={`px-4 py-1.5 rounded-full text-xs font-bold ${filter === 'UNREAD' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-800'}`}>Não lidas</button>
+                <button onClick={() => setFilter('WEEK')} className={`px-4 py-1.5 rounded-full text-xs font-bold ${filter === 'WEEK' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-800'}`}>Últimos 7 dias</button>
             </div>
 
             <div className="space-y-2">
@@ -44,8 +42,8 @@ export const NotificationsView: React.FC = () => {
                             <Icon name={n.type === 'ALERT' ? 'warning' : 'tips_and_updates'} />
                         </div>
                         <div>
-                            <h4 className={`text-sm font-bold ${n.read ? 'text-slate-600 dark:text-slate-400' : 'text-slate-800 dark:text-white'}`}>{n.title}</h4>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{n.message}</p>
+                            <h4 className={`text-sm font-bold ${n.read ? 'text-slate-800 dark:text-slate-200' : 'text-slate-800 dark:text-white'}`}>{n.title}</h4>
+                            <p className="text-xs text-slate-800 dark:text-slate-200 mt-1">{n.message}</p>
                             <span className="text-[10px] text-slate-400 mt-2 block">{new Date(n.date).toLocaleDateString()}</span>
                         </div>
                     </div>

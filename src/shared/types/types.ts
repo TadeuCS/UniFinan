@@ -169,4 +169,5 @@ export interface AppState {
   notifications: Notification[];
   settings: AppSettings;
   isLoading: boolean;
+  isTransactionsLoading: boolean;
 }

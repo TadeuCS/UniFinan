@@ -2,9 +2,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '@app/providers/AppProvider';
-import { Button } from '@shared/ui';
-import { Icon } from '@shared/ui';
-import { Modal } from '@shared/ui';
+import { Button, Icon, IconButton, Modal } from '@shared/ui';
 import { Transaction } from '@shared/types';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
@@ -176,9 +174,7 @@ export const CreditCardForm: React.FC = () => {
   return (
     <div className="pb-32 animate-fade-in relative">
       <div className="flex items-center gap-4 mb-6">
-        <button onClick={() => navigate('/')} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-          <Icon name="arrow_back" className="text-slate-600 dark:text-slate-300" />
-        </button>
+        <IconButton icon="arrow_back" onClick={() => navigate('/')} variant="ghost" size="md" aria-label="Voltar" />
         <h2 className="text-xl font-bold text-slate-800 dark:text-white">{id ? 'Detalhes do Cartão' : 'Novo Cartão de Crédito'}</h2>
       </div>
 
@@ -192,13 +188,14 @@ export const CreditCardForm: React.FC = () => {
           {/* Quick Action: Pay Invoice (Visible in Edit Mode) */}
           {id && (
             <div className="absolute top-4 right-4 z-20">
-               <button 
-                  onClick={(e) => { e.preventDefault(); setIsPayModalOpen(true); }} 
-                  className="bg-white/20 hover:bg-white/30 text-white p-2 rounded-full backdrop-blur-md transition-colors shadow-sm" 
-                  title="Pagar Fatura"
-               >
-                   <Icon name="payments" size={20} />
-               </button>
+               <IconButton
+                  icon="payments"
+                  onClick={(e) => { e.preventDefault(); setIsPayModalOpen(true); }}
+                  variant="ghost"
+                  size="md"
+                  className="bg-white/20 hover:bg-white/30 text-white backdrop-blur-md shadow-sm"
+                  aria-label="Pagar fatura"
+               />
             </div>
           )}
 
@@ -223,19 +220,19 @@ export const CreditCardForm: React.FC = () => {
         {/* Form Inputs */}
         <div className="space-y-6">
           <div>
-            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2 pl-2">Apelido do Cartão</label>
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2 pl-2">Apelido do Cartão</label>
             <input 
               type="text" 
               value={name}
               onChange={e => setName(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-2xl py-4 px-4 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all placeholder:text-slate-300"
+              className="w-full bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-2xl py-4 px-4 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-800"
               placeholder="Ex: Nubank, Azul Visa..."
               required
             />
           </div>
 
           <div>
-             <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2 pl-2">Cor do Cartão</label>
+             <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2 pl-2">Cor do Cartão</label>
              <div className="flex flex-wrap gap-2">
                {CARD_COLORS.map(c => (
                  <button
@@ -243,14 +240,14 @@ export const CreditCardForm: React.FC = () => {
                    type="button"
                    onClick={() => setColor(c.value)}
                    className={`w-8 h-8 rounded-full bg-gradient-to-br ${c.value} transition-transform ${color === c.value ? 'scale-125 ring-2 ring-slate-800 ring-offset-2' : 'hover:scale-110'}`}
-                   title={c.name}
+                   aria-label={c.name}
                  />
                ))}
              </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2 pl-2">Limite Total</label>
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2 pl-2">Limite Total</label>
             <div className="relative group">
               <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold group-focus-within:text-primary-500 transition-colors">R$</span>
               <input 
@@ -258,7 +255,7 @@ export const CreditCardForm: React.FC = () => {
                 step="0.01"
                 value={limit}
                 onChange={e => setLimit(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-2xl py-4 pl-12 pr-4 text-xl font-bold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                className="w-full bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-2xl py-4 pl-12 pr-4 text-xl font-bold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500"
                 placeholder="0,00"
                 required
               />
@@ -267,14 +264,14 @@ export const CreditCardForm: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-4">
              <div>
-                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2 pl-2">Dia Fechamento</label>
-                <select value={closingDay} onChange={e => setClosingDay(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-2xl py-4 px-4 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500">
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2 pl-2">Dia Fechamento</label>
+                <select value={closingDay} onChange={e => setClosingDay(e.target.value)} className="w-full bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-2xl py-4 px-4 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500">
                   {Array.from({length: 31}, (_, i) => i + 1).map(d => (<option key={d} value={d}>{d}</option>))}
                 </select>
              </div>
              <div>
-                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2 pl-2">Dia Vencimento</label>
-                <select value={dueDay} onChange={e => setDueDay(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-2xl py-4 px-4 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500">
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2 pl-2">Dia Vencimento</label>
+                <select value={dueDay} onChange={e => setDueDay(e.target.value)} className="w-full bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-2xl py-4 px-4 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500">
                   {Array.from({length: 31}, (_, i) => i + 1).map(d => (<option key={d} value={d}>{d}</option>))}
                 </select>
              </div>
@@ -361,7 +358,7 @@ export const CreditCardForm: React.FC = () => {
                            R$ {t.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                        </span>
                        {t.installmentTotal && (
-                         <span className="text-[10px] bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 px-1.5 py-0.5 rounded font-medium">
+                         <span className="text-[10px] bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-200 px-1.5 py-0.5 rounded font-medium">
                            {t.installmentCurrent}/{t.installmentTotal}
                          </span>
                        )}
@@ -371,7 +368,7 @@ export const CreditCardForm: React.FC = () => {
               </div>
             ) : (
               <div className="text-center py-8 bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700 border-dashed">
-                 <p className="text-slate-500 font-medium">Nenhuma compra neste cartão.</p>
+                 <p className="text-slate-800 font-medium">Nenhuma compra neste cartão.</p>
               </div>
             )}
           </div>
@@ -382,7 +379,7 @@ export const CreditCardForm: React.FC = () => {
       <div className="fixed bottom-0 left-0 right-0 p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex items-center gap-3 z-50 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
         {id ? (
             <>
-               <Button type="button" variant="secondary" onClick={handleSubmit} className="flex-1 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shadow-none border border-slate-200 dark:border-slate-700">
+               <Button type="button" variant="secondary" onClick={handleSubmit} className="flex-1 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-none border border-slate-200 dark:border-slate-700">
                   Salvar
                </Button>
                <Button type="button" onClick={() => setIsPayModalOpen(true)} className="flex-[2]" icon={<Icon name="payments" size={20} />}>
@@ -400,7 +397,7 @@ export const CreditCardForm: React.FC = () => {
       <Modal isOpen={isPayModalOpen} onClose={() => setIsPayModalOpen(false)} title="Pagar Fatura">
         <form onSubmit={handlePayInvoice} className="space-y-4">
            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Conta de Pagamento</label>
+              <label className="block text-xs font-bold text-slate-800 uppercase mb-2">Conta de Pagamento</label>
               <select 
                 value={payAccountId} 
                 onChange={e => setPayAccountId(e.target.value)} 
@@ -413,7 +410,7 @@ export const CreditCardForm: React.FC = () => {
               </select>
            </div>
            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Valor do Pagamento</label>
+              <label className="block text-xs font-bold text-slate-800 uppercase mb-2">Valor do Pagamento</label>
               <div className="relative">
                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">R$</span>
                  <input 
@@ -425,7 +422,7 @@ export const CreditCardForm: React.FC = () => {
               <p className="text-xs text-slate-400 mt-1 ml-1">Fatura Atual (Fechada): R$ {payAmount ? parseFloat(payAmount).toLocaleString('pt-BR') : '0,00'}</p>
            </div>
            <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Data do Pagamento</label>
+              <label className="block text-xs font-bold text-slate-800 uppercase mb-2">Data do Pagamento</label>
               <input type="date" value={payDate} onChange={e => setPayDate(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800" required />
            </div>
            <div className="pt-4">
@@ -439,15 +436,15 @@ export const CreditCardForm: React.FC = () => {
          {editingTransaction && (
             <form onSubmit={handleSaveTransactionEdit} className="space-y-4">
                <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Descrição</label>
+                  <label className="block text-xs font-bold text-slate-800 uppercase mb-2">Descrição</label>
                   <input value={editTxDesc} onChange={e => setEditTxDesc(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3" />
                </div>
                <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Valor</label>
+                  <label className="block text-xs font-bold text-slate-800 uppercase mb-2">Valor</label>
                   <input type="number" step="0.01" value={editTxAmount} onChange={e => setEditTxAmount(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 font-bold" />
                </div>
                <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Data</label>
+                  <label className="block text-xs font-bold text-slate-800 uppercase mb-2">Data</label>
                   <input type="date" value={editTxDate} onChange={e => setEditTxDate(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3" />
                </div>
                <div className="pt-2 flex gap-2">

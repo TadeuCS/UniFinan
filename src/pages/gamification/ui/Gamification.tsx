@@ -39,41 +39,41 @@ export const Gamification: React.FC = () => {
     <div className="space-y-6 pb-20">
       {/* Header */}
       <div className="text-center py-6">
-        <h2 className="text-2xl font-bold text-slate-800">Conquistas do Casal</h2>
-        <p className="text-slate-500 text-sm">Economizar juntos é mais divertido!</p>
+        <h2 className="text-2xl font-bold text-slate-800 dark:text-white">Conquistas do Casal</h2>
+        <p className="text-slate-800 dark:text-slate-200 text-sm">Economizar juntos é mais divertido!</p>
       </div>
 
       {/* Level Card */}
-      <div className="bg-white rounded-3xl p-6 shadow-lg shadow-amber-500/10 border border-amber-100 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-amber-100 rounded-full blur-3xl -mr-10 -mt-10 opacity-50"></div>
+      <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-lg shadow-amber-500/10 dark:shadow-black/20 border border-amber-100 dark:border-amber-800 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-32 h-32 bg-amber-100 dark:bg-amber-900/30 rounded-full blur-3xl -mr-10 -mt-10 opacity-50"></div>
         
         <div className="relative z-10 flex flex-col items-center">
            <div className="w-20 h-20 bg-gradient-to-br from-amber-300 to-orange-400 rounded-full flex items-center justify-center text-white shadow-md mb-4">
              <Icon name="workspace_premium" size={40} filled />
            </div>
-           <h3 className="text-xl font-bold text-slate-800">Nível {gamification.level}</h3>
-           <p className="text-amber-600 font-medium mb-4">{gamification.totalPoints} Pontos Totais</p>
+           <h3 className="text-xl font-bold text-slate-800 dark:text-white">Nível {gamification.level}</h3>
+           <p className="text-amber-600 dark:text-amber-400 font-medium mb-4">{gamification.totalPoints} Pontos Totais</p>
            
-           <div className="w-full bg-slate-100 rounded-full h-3 mb-2">
+           <div className="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-3 mb-2">
              <div className="bg-amber-400 h-3 rounded-full transition-all duration-1000" style={{ width: `${progressToNextLevel}%` }}></div>
            </div>
-           <p className="text-xs text-slate-400">Faltam {1000 - (gamification.totalPoints % 1000)} pontos para o próximo nível</p>
+           <p className="text-xs text-slate-400 dark:text-slate-800">Faltam {1000 - (gamification.totalPoints % 1000)} pontos para o próximo nível</p>
         </div>
       </div>
 
       {/* Streak */}
       <div className="grid grid-cols-2 gap-4">
-        <div className="bg-white p-4 rounded-2xl border border-slate-100 flex flex-col items-center">
+        <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-100 dark:border-slate-700 flex flex-col items-center">
            <Icon name="local_fire_department" className="text-orange-500 mb-2" size={32} filled />
-           <span className="text-2xl font-bold text-slate-800">{gamification.currentStreak}</span>
-           <span className="text-xs text-slate-500 uppercase font-bold tracking-wide">Dias Seguidos</span>
+           <span className="text-2xl font-bold text-slate-800 dark:text-white">{gamification.currentStreak}</span>
+           <span className="text-xs text-slate-800 dark:text-slate-200 uppercase font-bold tracking-wide">Dias Seguidos</span>
         </div>
-        <div className="bg-white p-4 rounded-2xl border border-slate-100 flex flex-col items-center">
+        <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-100 dark:border-slate-700 flex flex-col items-center">
            <Icon name="savings" className={`mb-2 ${monthlySavings >= 0 ? 'text-emerald-500' : 'text-red-500'}`} size={32} filled />
-           <span className={`text-2xl font-bold ${monthlySavings >= 0 ? 'text-slate-800' : 'text-red-600'}`}>
+           <span className={`text-2xl font-bold ${monthlySavings >= 0 ? 'text-slate-800 dark:text-white' : 'text-red-600 dark:text-red-400'}`}>
                R$ {monthlySavings.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}
            </span>
-           <span className="text-xs text-slate-500 uppercase font-bold tracking-wide">Economia Mês</span>
+           <span className="text-xs text-slate-800 dark:text-slate-200 uppercase font-bold tracking-wide">Economia Mês</span>
         </div>
       </div>
 
@@ -101,16 +101,16 @@ export const Gamification: React.FC = () => {
 
       {/* Achievements */}
       <div>
-        <h3 className="font-bold text-slate-700 mb-3 px-2">Conquistas</h3>
+        <h3 className="font-bold text-slate-700 dark:text-white mb-3 px-2">Conquistas</h3>
         <div className="space-y-2">
           {gamification.achievements.map(ach => (
-            <div key={ach.id} className={`p-4 rounded-2xl flex items-center gap-4 border ${ach.unlocked ? 'bg-white border-slate-100' : 'bg-slate-50 border-transparent opacity-60'}`}>
-              <div className={`w-12 h-12 rounded-full flex items-center justify-center ${ach.unlocked ? 'bg-amber-100 text-amber-600' : 'bg-slate-200 text-slate-400'}`}>
+            <div key={ach.id} className={`p-4 rounded-2xl flex items-center gap-4 border ${ach.unlocked ? 'bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700' : 'bg-slate-50 dark:bg-slate-900/50 border-transparent opacity-60'}`}>
+              <div className={`w-12 h-12 rounded-full flex items-center justify-center ${ach.unlocked ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400' : 'bg-slate-200 dark:bg-slate-700 text-slate-400 dark:text-slate-800'}`}>
                 <Icon name={ach.icon} filled={ach.unlocked} />
               </div>
               <div>
-                <h4 className="font-bold text-slate-800 text-sm">{ach.name}</h4>
-                <p className="text-xs text-slate-500">{ach.description}</p>
+                <h4 className="font-bold text-slate-800 dark:text-white text-sm">{ach.name}</h4>
+                <p className="text-xs text-slate-800 dark:text-slate-200">{ach.description}</p>
               </div>
             </div>
           ))}

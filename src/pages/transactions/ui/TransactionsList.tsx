@@ -5,10 +5,11 @@ import { useApp } from '@app/providers/AppProvider';
 import { Icon } from '@shared/ui';
 import { Modal } from '@shared/ui';
 import { Button } from '@shared/ui';
+import { SkeletonTransactionList } from '@shared/ui';
 import { useTranslation } from 'react-i18next';
 
 export const TransactionsList: React.FC = () => {
-    const { transactions, categories, accounts } = useApp();
+    const { transactions, categories, accounts, isTransactionsLoading } = useApp();
     const navigate = useNavigate();
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
     const { t } = useTranslation();
@@ -85,7 +86,8 @@ export const TransactionsList: React.FC = () => {
                 <h2 className="text-xl font-bold text-slate-800 dark:text-white">{t('transactions.title')}</h2>
                 <button 
                     onClick={() => setIsFilterModalOpen(true)}
-                    className={`p-2 rounded-xl transition-all flex items-center gap-2 ${activeFiltersCount > 0 ? 'bg-primary-100 text-primary-700 font-bold' : 'bg-white dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700 shadow-sm'}`}
+                    className={`p-2 rounded-xl transition-all flex items-center gap-2 ${activeFiltersCount > 0 ? 'bg-primary-100 text-primary-700 font-bold' : 'bg-white dark:bg-slate-800 text-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm'}`}
+                    aria-label="Filtrar transações"
                 >
                     <Icon name="filter_list" size={20} />
                     {activeFiltersCount > 0 && <span className="text-xs">{activeFiltersCount}</span>}
@@ -100,7 +102,7 @@ export const TransactionsList: React.FC = () => {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={t('common.search')}
-                    className="w-full bg-slate-100 dark:bg-slate-800 border-none rounded-xl py-3 pl-10 pr-4 text-slate-700 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-primary-500 outline-none"
+                    className="w-full bg-slate-100 dark:bg-slate-800 border-none rounded-xl py-3 pl-10 pr-4 text-slate-700 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-green-500 outline-none"
                 />
             </div>
 
@@ -108,46 +110,49 @@ export const TransactionsList: React.FC = () => {
             {activeFiltersCount > 0 && (
                 <div className="mb-4 flex flex-wrap gap-2">
                     <span className="text-xs font-bold text-slate-400 uppercase self-center mr-1">{t('transactions.filters')}:</span>
-                    {startDate && <span className="text-[10px] bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600">{t('transactions.date')}</span>}
-                    {statusFilter !== 'ALL' && <span className="text-[10px] bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600">{statusFilter === 'COMPLETED' ? t('transactions.completed') : t('transactions.pending')}</span>}
+                    {startDate && <span className="text-[10px] bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-600">{t('transactions.date')}</span>}
+                    {statusFilter !== 'ALL' && <span className="text-[10px] bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-600">{statusFilter === 'COMPLETED' ? t('transactions.completed') : t('transactions.pending')}</span>}
                     <button onClick={clearFilters} className="text-[10px] text-red-500 font-bold underline ml-auto">{t('common.clear')}</button>
                 </div>
             )}
 
             <div className="space-y-4">
-                {filteredTransactions.length > 0 ? (
-                    filteredTransactions.map((transaction) => {
+                {isTransactionsLoading ? (
+                    <SkeletonTransactionList count={5} />
+                ) : filteredTransactions.length > 0 ? (
+                    filteredTransactions.map((transaction, index) => {
                         const isPending = transaction.status === 'PENDING';
                         const isCredit = !!transaction.creditCardId;
                         return (
                         <div 
                             key={transaction.id} 
                             onClick={() => navigate(`/edit-transaction/${transaction.id}`)}
-                            className={`p-4 rounded-2xl flex justify-between items-center border shadow-sm cursor-pointer transition-all active:scale-98 ${
+                            className={`p-4 rounded-2xl flex justify-between items-center border shadow-sm cursor-pointer transition-all active:scale-98 animate-slide-in-up ${
                             isPending ? 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 opacity-80' : 'bg-white dark:bg-slate-800 border-slate-50 dark:border-slate-700'
                             }`}
+                            style={{ animationDelay: `${index * 50}ms` }}
                         >
                             <div className="flex items-center gap-3">
                                 <div className={`w-2 h-10 rounded-full ${
                                     isPending ? 'bg-slate-300 dark:bg-slate-600' : (transaction.type === 'INCOME' ? 'bg-emerald-500' : (isCredit ? 'bg-indigo-500' : 'bg-red-500'))
                                 }`} />
                                 <div className="flex flex-col">
-                                    <span className={`font-medium ${isPending ? 'text-slate-600 dark:text-slate-400' : 'text-slate-800 dark:text-white'}`}>{transaction.description}</span>
+                                    <span className={`font-medium ${isPending ? 'text-slate-800 dark:text-slate-200' : 'text-slate-800 dark:text-white'}`}>{transaction.description}</span>
                                     <div className="flex items-center gap-2">
                                         <span className="text-xs text-slate-400">{new Date(transaction.date).toLocaleDateString()}</span>
-                                        {isPending && <span className="text-[10px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-300 px-1.5 rounded">{t('transactions.pending')}</span>}
-                                        {isCredit && <span className="text-[10px] font-bold bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-300 px-1.5 rounded">Crédito</span>}
+                                        {isPending && <span className="text-[10px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 px-1.5 rounded">{t('transactions.pending')}</span>}
+                                        {isCredit && <span className="text-[10px] font-bold bg-indigo-100 dark:bg-indigo-900/30 text-indigo-900 dark:text-indigo-200 px-1.5 rounded">Crédito</span>}
                                     </div>
                                 </div>
                             </div>
-                            <span className={`font-bold ${isPending ? 'text-slate-500 dark:text-slate-400' : (transaction.type === 'INCOME' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400')}`}>
+                            <span className={`font-bold ${isPending ? 'text-slate-800 dark:text-slate-200' : (transaction.type === 'INCOME' ? 'text-emerald-900 dark:text-emerald-200' : 'text-red-900 dark:text-red-200')}`}>
                                 {transaction.type === 'INCOME' ? '+' : '-'} R$ {transaction.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                             </span>
                         </div>
                         );
                     })
                 ) : (
-                    <div className="text-center py-12 text-slate-400">
+                    <div className="text-center py-12 text-slate-400 dark:text-slate-800">
                         <Icon name="search_off" size={48} className="mx-auto mb-2 opacity-50" />
                         <p>{t('transactions.noTransactions')}</p>
                         {searchQuery && <p className="text-xs mt-1">Busca: "{searchQuery}"</p>}
@@ -161,34 +166,34 @@ export const TransactionsList: React.FC = () => {
                     {/* Periodo */}
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="block text-xs font-bold text-slate-500 uppercase mb-1">De</label>
-                            <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-sm" />
+                            <label className="block text-xs font-bold text-slate-800 uppercase mb-1">De</label>
+                            <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white" />
                         </div>
                         <div>
-                            <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Até</label>
-                            <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-sm" />
+                            <label className="block text-xs font-bold text-slate-800 uppercase mb-1">Até</label>
+                            <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white" />
                         </div>
                     </div>
 
                     {/* Descrição */}
                     <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase mb-1">{t('transactions.description')}</label>
-                        <input type="text" value={descriptionFilter} onChange={e => setDescriptionFilter(e.target.value)} placeholder={t('common.search')} className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-sm" />
+                        <label className="block text-xs font-bold text-slate-800 uppercase mb-1">{t('transactions.description')}</label>
+                        <input type="text" value={descriptionFilter} onChange={e => setDescriptionFilter(e.target.value)} placeholder={t('common.search')} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-800" />
                     </div>
 
                     {/* Status & Categoria */}
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="block text-xs font-bold text-slate-500 uppercase mb-1">{t('transactions.status')}</label>
-                            <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as any)} className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-sm">
+                            <label className="block text-xs font-bold text-slate-800 uppercase mb-1">{t('transactions.status')}</label>
+                            <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as any)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white">
                                 <option value="ALL">Todos</option>
                                 <option value="COMPLETED">{t('transactions.completed')}</option>
                                 <option value="PENDING">{t('transactions.pending')}</option>
                             </select>
                         </div>
                         <div>
-                            <label className="block text-xs font-bold text-slate-500 uppercase mb-1">{t('transactions.category')}</label>
-                            <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-sm">
+                            <label className="block text-xs font-bold text-slate-800 uppercase mb-1">{t('transactions.category')}</label>
+                            <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white">
                                 <option value="">Todas</option>
                                 {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                             </select>
@@ -197,8 +202,8 @@ export const TransactionsList: React.FC = () => {
 
                     {/* Conta */}
                     <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase mb-1">{t('transactions.account')}</label>
-                        <select value={accountFilter} onChange={e => setAccountFilter(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-sm">
+                        <label className="block text-xs font-bold text-slate-800 uppercase mb-1">{t('transactions.account')}</label>
+                        <select value={accountFilter} onChange={e => setAccountFilter(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white">
                             <option value="">Todas as Contas</option>
                             {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
                         </select>
@@ -206,11 +211,11 @@ export const TransactionsList: React.FC = () => {
 
                     {/* Valor Range */}
                     <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase mb-1">{t('transactions.valueRange')}</label>
+                        <label className="block text-xs font-bold text-slate-800 uppercase mb-1">{t('transactions.valueRange')}</label>
                         <div className="flex items-center gap-2">
-                            <input type="number" placeholder="Mín" value={minAmount} onChange={e => setMinAmount(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-sm" />
+                            <input type="number" placeholder="Mín" value={minAmount} onChange={e => setMinAmount(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-800" />
                             <span className="text-slate-400">-</span>
-                            <input type="number" placeholder="Máx" value={maxAmount} onChange={e => setMaxAmount(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-sm" />
+                            <input type="number" placeholder="Máx" value={maxAmount} onChange={e => setMaxAmount(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-800" />
                         </div>
                     </div>
 

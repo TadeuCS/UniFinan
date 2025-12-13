@@ -170,14 +170,14 @@ export const AccountForm: React.FC = () => {
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-4">
             <button onClick={() => navigate('/')} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-              <Icon name="arrow_back" className="text-slate-600 dark:text-slate-300" />
+              <Icon name="arrow_back" className="text-slate-800 dark:text-slate-200" />
             </button>
             <h2 className="text-xl font-bold text-slate-800 dark:text-white">{id ? name : 'Nova Conta'}</h2>
         </div>
         {id && (
             <button 
                 onClick={() => setShowEditForm(!showEditForm)} 
-                className={`p-2 rounded-xl transition-colors ${showEditForm ? 'bg-slate-200 text-slate-800' : 'bg-slate-50 text-slate-500 hover:text-slate-800'}`}
+                className={`p-2 rounded-xl transition-colors ${showEditForm ? 'bg-slate-200 text-slate-800' : 'bg-slate-50 text-slate-800 hover:text-slate-800'}`}
             >
                 <Icon name={showEditForm ? "close" : "edit"} size={20} />
             </button>
@@ -189,7 +189,7 @@ export const AccountForm: React.FC = () => {
         <form onSubmit={handleSubmit} className="space-y-6 bg-white dark:bg-slate-800 p-6 rounded-3xl border border-slate-100 dark:border-slate-700 shadow-sm mb-8 animate-slide-down">
             {/* ... Form fields remain same, just wrapped ... */}
             <div>
-            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-3 pl-2">Tipo de Conta</label>
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-3 pl-2">Tipo de Conta</label>
             <div className="grid grid-cols-2 gap-3">
                 {accountTypes.map((accType) => (
                 <button
@@ -208,7 +208,7 @@ export const AccountForm: React.FC = () => {
                         <Icon name={accType.icon} size={28} filled={type === accType.value} />
                     </div>
                     <div className="text-center">
-                        <span className={`block text-sm font-bold ${type === accType.value ? 'text-primary-900 dark:text-primary-300' : 'text-slate-600 dark:text-slate-400'}`}>{accType.label}</span>
+                        <span className={`block text-sm font-bold ${type === accType.value ? 'text-primary-900 dark:text-primary-300' : 'text-slate-800 dark:text-slate-200'}`}>{accType.label}</span>
                         <span className="text-xs opacity-70 font-medium">{accType.description}</span>
                     </div>
 
@@ -224,7 +224,7 @@ export const AccountForm: React.FC = () => {
 
             {type !== 'CASH' && (
             <div className="animate-fade-in">
-                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-3 pl-2">Selecione o Banco</label>
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-3 pl-2">Selecione o Banco</label>
                 <div className="grid grid-cols-3 gap-3">
                 {BANK_PROVIDERS.map(bank => (
                     <button
@@ -240,7 +240,7 @@ export const AccountForm: React.FC = () => {
                     <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-xl shadow-sm ${bank.color} ${bankProvider === bank.id ? 'ring-2 ring-offset-2 ring-slate-800 dark:ring-slate-300' : ''}`}>
                         {bank.letter}
                     </div>
-                    <span className={`text-xs font-bold text-center leading-tight ${bankProvider === bank.id ? 'text-slate-800 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`}>{bank.name}</span>
+                    <span className={`text-xs font-bold text-center leading-tight ${bankProvider === bank.id ? 'text-slate-800 dark:text-white' : 'text-slate-800 dark:text-slate-200'}`}>{bank.name}</span>
                     </button>
                 ))}
                 </div>
@@ -248,19 +248,19 @@ export const AccountForm: React.FC = () => {
             )}
 
             <div>
-            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2 pl-2">Nome Personalizado</label>
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2 pl-2">Nome Personalizado</label>
             <input 
                 type="text" 
                 value={name}
                 onChange={e => setName(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-2xl py-4 px-4 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all placeholder:text-slate-300"
+                className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-2xl py-4 px-4 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500 transition-all placeholder:text-slate-300"
                 placeholder="Ex: Nubank Salário, Itaú Poupança..."
                 required
             />
             </div>
 
             <div>
-            <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2 pl-2">Saldo Atual</label>
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2 pl-2">Saldo Atual</label>
             <div className="relative group">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold group-focus-within:text-primary-500 transition-colors">R$</span>
                 <input 
@@ -268,7 +268,7 @@ export const AccountForm: React.FC = () => {
                 step="0.01"
                 value={balance}
                 onChange={e => setBalance(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-2xl py-4 pl-12 pr-4 text-xl font-bold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all placeholder:text-slate-300"
+                className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-2xl py-4 pl-12 pr-4 text-xl font-bold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all placeholder:text-slate-300"
                 placeholder="0,00"
                 required
                 />
@@ -331,7 +331,7 @@ export const AccountForm: React.FC = () => {
                    value={searchTerm}
                    onChange={(e) => setSearchTerm(e.target.value)}
                    placeholder="Buscar nesta conta..." 
-                   className="w-full bg-slate-100 dark:bg-slate-800 border-none rounded-xl py-3 pl-10 pr-4 text-slate-700 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-primary-500 outline-none"
+                   className="w-full bg-slate-100 dark:bg-slate-800 border-none rounded-xl py-3 pl-10 pr-4 text-slate-700 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-green-500 outline-none"
                />
            </div>
            
@@ -340,7 +340,7 @@ export const AccountForm: React.FC = () => {
                 {groupedHistory.map(group => (
                     <div key={group.date}>
                         <div className="sticky top-16 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-sm z-20 py-2 px-2 mb-2 border-b border-slate-200 dark:border-slate-800">
-                             <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{group.label}</p>
+                             <p className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">{group.label}</p>
                         </div>
                         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm overflow-hidden">
                             {group.txs.map((t, idx) => {
@@ -352,11 +352,11 @@ export const AccountForm: React.FC = () => {
                                                 <Icon name={style.icon} size={20} />
                                             </div>
                                             <div className="flex flex-col">
-                                                <span className={`font-bold text-sm ${t.status === 'PENDING' ? 'text-slate-500 italic' : 'text-slate-800 dark:text-white'} ${style.icon === 'replay' ? 'line-through opacity-70' : ''}`}>
+                                                <span className={`font-bold text-sm ${t.status === 'PENDING' ? 'text-slate-800 italic' : 'text-slate-800 dark:text-white'} ${style.icon === 'replay' ? 'line-through opacity-70' : ''}`}>
                                                     {t.description}
                                                 </span>
                                                 <div className="flex items-center gap-2">
-                                                    <span className="text-[10px] bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded text-slate-500 dark:text-slate-400 font-medium">
+                                                    <span className="text-[10px] bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded text-slate-800 dark:text-slate-200 font-medium">
                                                         {new Date(t.date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
                                                     </span>
                                                     {t.status === 'PENDING' && <span className="text-[10px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded font-bold">Agendado</span>}
@@ -379,7 +379,7 @@ export const AccountForm: React.FC = () => {
            ) : (
              <div className="text-center py-12 bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700 border-dashed">
                 <Icon name="search_off" className="text-slate-300 mx-auto mb-2" size={40} />
-                <p className="text-slate-500 font-medium">{searchTerm ? 'Nenhuma transação encontrada para a busca.' : 'Nenhuma movimentação nesta conta.'}</p>
+                <p className="text-slate-800 font-medium">{searchTerm ? 'Nenhuma transação encontrada para a busca.' : 'Nenhuma movimentação nesta conta.'}</p>
              </div>
            )}
         </div>

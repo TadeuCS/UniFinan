@@ -46,7 +46,7 @@ export const SidebarContent: React.FC<{ onClose?: () => void, variant?: 'mobile'
                 flex items-center gap-3 p-3 rounded-xl transition-all mb-1
                 ${isActive 
                     ? 'bg-emerald-50 text-emerald-700 font-bold dark:bg-emerald-500/20 dark:text-emerald-400' 
-                    : 'text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800'
+                    : 'text-slate-800 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800'
                 }
             `}
         >
@@ -56,7 +56,7 @@ export const SidebarContent: React.FC<{ onClose?: () => void, variant?: 'mobile'
         </NavLink>
     );
     
-    const ActionItem: React.FC<{ icon: string; label: string; onClick: () => void; colorClass?: string }> = ({ icon, label, onClick, colorClass = "text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800" }) => (
+    const ActionItem: React.FC<{ icon: string; label: string; onClick: () => void; colorClass?: string }> = ({ icon, label, onClick, colorClass = "text-slate-800 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800" }) => (
         <button 
             onClick={onClick}
             className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all mb-1 text-left ${colorClass}`}

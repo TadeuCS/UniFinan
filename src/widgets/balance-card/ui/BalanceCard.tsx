@@ -2,8 +2,18 @@
 import React from 'react';
 import { Icon } from '@shared/ui';
 
+interface BalanceStats {
+    finalBalance: number;
+    currentLiquidBalance: number;
+    totalIncome: number;
+    pendingIncome: number;
+    totalExpense: number;
+    pendingExpense: number;
+    balanceResult: number;
+}
+
 interface BalanceCardProps {
-    stats: any;
+    stats: BalanceStats;
     showProvisioned: boolean;
     onToggleProvisioned: () => void;
     isCurrentMonth: boolean;
@@ -17,7 +27,7 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({ stats, showProvisioned
                 <div className="flex flex-col gap-1">
                     <button 
                         onClick={onToggleProvisioned}
-                        className="flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 transition-colors uppercase tracking-wider"
+                        className="flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-slate-800 dark:text-slate-800 dark:hover:text-slate-300 transition-colors uppercase tracking-wider"
                     >
                         {showProvisioned ? 'Saldo Projetado' : 'Saldo Atual'}
                         <Icon name={showProvisioned ? "visibility" : "visibility_off"} size={14} />
@@ -33,8 +43,8 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({ stats, showProvisioned
             {showProvisioned && isCurrentMonth && (
                 <div className="relative z-10 mt-2 flex items-center gap-2">
                     <div className="h-1.5 w-1.5 rounded-full bg-slate-300 dark:bg-slate-600"></div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Disponível hoje: <span className="font-bold text-slate-700 dark:text-slate-300">R$ {stats.currentLiquidBalance.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+                    <p className="text-xs text-slate-800 dark:text-slate-200">
+                        Disponível hoje: <span className="font-bold text-slate-700 dark:text-slate-200">R$ {stats.currentLiquidBalance.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
                     </p>
                 </div>
             )}
@@ -46,7 +56,7 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({ stats, showProvisioned
                         <div className="w-8 h-8 rounded-full bg-emerald-50 dark:bg-emerald-900/20 flex items-center justify-center text-emerald-500 group-hover/income:scale-110 transition-transform">
                             <Icon name="arrow_downward" size={16} />
                         </div>
-                        <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase">Entradas</p>
+                        <p className="text-xs font-bold text-slate-400 dark:text-slate-800 uppercase">Entradas</p>
                     </div>
                     <p className="font-bold text-lg text-slate-700 dark:text-emerald-100 pl-1">
                         {stats.totalIncome.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
@@ -60,7 +70,7 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({ stats, showProvisioned
                 
                 <div className="group/expense text-right">
                     <div className="flex items-center gap-2 mb-1.5 justify-end">
-                        <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase">Saídas</p>
+                        <p className="text-xs font-bold text-slate-400 dark:text-slate-800 uppercase">Saídas</p>
                         <div className="w-8 h-8 rounded-full bg-red-50 dark:bg-red-900/20 flex items-center justify-center text-red-500 group-hover/expense:scale-110 transition-transform">
                             <Icon name="arrow_upward" size={16} />
                         </div>

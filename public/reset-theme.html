@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reset Theme - UniFinan</title>
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .container {
+            background: white;
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            text-align: center;
+            max-width: 400px;
+        }
+        h1 { color: #333; margin-bottom: 1rem; }
+        p { color: #666; margin-bottom: 1.5rem; }
+        button {
+            background: #059669;
+            color: white;
+            border: none;
+            padding: 0.75rem 2rem;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.3s;
+            margin: 0.5rem;
+        }
+        button:hover { background: #047857; }
+        button.secondary {
+            background: #64748b;
+        }
+        button.secondary:hover {
+            background: #475569;
+        }
+        .success {
+            color: #059669;
+            font-weight: bold;
+            display: none;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎨 Reset de Tema</h1>
+        <p>Limpe o tema salvo e force o tema LIGHT como padrão.</p>
+        
+        <button onclick="resetToLight()">Resetar para LIGHT</button>
+        <button onclick="clearAll()" class="secondary">Limpar Tudo</button>
+        <button onclick="goBack()" class="secondary">Voltar ao App</button>
+        
+        <p class="success" id="message"></p>
+    </div>
+
+    <script>
+        function showMessage(msg) {
+            const el = document.getElementById('message');
+            el.textContent = msg;
+            el.style.display = 'block';
+        }
+
+        function resetToLight() {
+            try {
+                // Busca os dados atuais
+                const data = localStorage.getItem('finance_app_state_v4');
+                if (data) {
+                    const parsed = JSON.parse(data);
+                    // Força o tema para LIGHT
+                    if (parsed.settings) {
+                        parsed.settings.theme = 'LIGHT';
+                    }
+                    localStorage.setItem('finance_app_state_v4', JSON.stringify(parsed));
+                    showMessage('✅ Tema resetado para LIGHT com sucesso!');
+                } else {
+                    showMessage('⚠️ Nenhum dado encontrado no localStorage');
+                }
+            } catch (e) {
+                showMessage('❌ Erro ao resetar tema: ' + e.message);
+            }
+        }
+
+        function clearAll() {
+            if (confirm('Isso irá apagar TODOS os dados salvos. Deseja continuar?')) {
+                localStorage.clear();
+                showMessage('✅ Todos os dados foram removidos!');
+            }
+        }
+
+        function goBack() {
+            window.location.href = '/';
+        }
+    </script>
+</body>
+</html>

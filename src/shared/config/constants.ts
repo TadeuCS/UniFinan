@@ -4,9 +4,9 @@ import { Account, AppState, Category, CreditCard, Goal, Transaction, User } from
 
 export const MOCK_USER: User = {
   id: 'u1',
-  name: 'Alex (Admin)',
-  email: 'alex@example.com',
-  avatar: 'https://ui-avatars.com/api/?name=Alex&background=0D8ABC&color=fff',
+  name: 'Arthur (Admin)',
+  email: 'Arthur@example.com',
+  avatar: 'https://ui-avatars.com/api/?name=Arthur&background=0D8ABC&color=fff',
   points: 0,
   role: 'ADMIN',
   permissions: {
@@ -66,6 +66,7 @@ export const EMPTY_STATE: AppState = {
   transactions: [],
   notifications: [],
   isLoading: false,
+  isTransactionsLoading: false,
   settings: {
     theme: 'LIGHT',
     language: 'pt-BR',

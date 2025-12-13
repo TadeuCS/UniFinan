@@ -46,8 +46,8 @@ export const useFinancialStats = (selectedDate: Date, showProvisioned: boolean) 
     });
 
     const totalIncome = realizedIncome + (showProvisioned ? pendingIncome : 0);
-    const totalExpense = realizedExpense + (showProvisioned ? pendingExpense : 0);
-    const balanceResult = totalIncome - totalExpense;
+    const totArthurpense = realizedExpense + (showProvisioned ? pendingExpense : 0);
+    const balanceResult = totalIncome - totArthurpense;
 
     let finalBalance = 0;
     
@@ -66,7 +66,7 @@ export const useFinancialStats = (selectedDate: Date, showProvisioned: boolean) 
                 historicalAccumulator += (t.type === 'INCOME' ? t.amount : -t.amount);
             }
         });
-        finalBalance = historicalAccumulator + totalIncome - totalExpense;
+        finalBalance = historicalAccumulator + totalIncome - totArthurpense;
     }
 
     return {
@@ -76,7 +76,7 @@ export const useFinancialStats = (selectedDate: Date, showProvisioned: boolean) 
         pendingIncome,
         pendingExpense,
         totalIncome,
-        totalExpense,
+        totArthurpense,
         finalBalance,
         balanceResult
     };
