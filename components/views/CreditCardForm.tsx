@@ -149,7 +149,7 @@ export const CreditCardForm: React.FC = () => {
   const chartData = useMemo(() => {
     if (!id || cardTransactions.length === 0) return [];
     const today = new Date();
-    const data = [];
+    const data: Array<{ name: string; fullDate: Date; monthKey: string; amount: number }> = [];
     const closingDayInt = parseInt(closingDay);
     for (let i = 11; i >= 0; i--) {
       const d = new Date(today.getFullYear(), today.getMonth() - i, 1);

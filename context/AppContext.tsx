@@ -9,7 +9,7 @@ import { getCycleDates } from '../utils/dateUtils';
 import { useTranslation } from 'react-i18next';
 
 // ALTERE AQUI: false = Modo Real (Supabase), true = Modo Demonstração (LocalStorage)
-const IS_DEMO_MODE = true; 
+const IS_DEMO_MODE = import.meta.env.VITE_IS_DEMO_MODE === 'true';
 
 // Helper para acesso seguro ao storage
 const safeStorage = {

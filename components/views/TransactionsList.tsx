@@ -116,32 +116,32 @@ export const TransactionsList: React.FC = () => {
 
             <div className="space-y-4">
                 {filteredTransactions.length > 0 ? (
-                    filteredTransactions.map((t) => {
-                        const isPending = t.status === 'PENDING';
-                        const isCredit = !!t.creditCardId;
+                    filteredTransactions.map((transaction) => {
+                        const isPending = transaction.status === 'PENDING';
+                        const isCredit = !!transaction.creditCardId;
                         return (
                         <div 
-                            key={t.id} 
-                            onClick={() => navigate(`/edit-transaction/${t.id}`)}
+                            key={transaction.id} 
+                            onClick={() => navigate(`/edit-transaction/${transaction.id}`)}
                             className={`p-4 rounded-2xl flex justify-between items-center border shadow-sm cursor-pointer transition-all active:scale-98 ${
                             isPending ? 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 opacity-80' : 'bg-white dark:bg-slate-800 border-slate-50 dark:border-slate-700'
                             }`}
                         >
                             <div className="flex items-center gap-3">
                                 <div className={`w-2 h-10 rounded-full ${
-                                    isPending ? 'bg-slate-300 dark:bg-slate-600' : (t.type === 'INCOME' ? 'bg-emerald-500' : (isCredit ? 'bg-indigo-500' : 'bg-red-500'))
+                                    isPending ? 'bg-slate-300 dark:bg-slate-600' : (transaction.type === 'INCOME' ? 'bg-emerald-500' : (isCredit ? 'bg-indigo-500' : 'bg-red-500'))
                                 }`} />
                                 <div className="flex flex-col">
-                                    <span className={`font-medium ${isPending ? 'text-slate-600 dark:text-slate-400' : 'text-slate-800 dark:text-white'}`}>{t.description}</span>
+                                    <span className={`font-medium ${isPending ? 'text-slate-600 dark:text-slate-400' : 'text-slate-800 dark:text-white'}`}>{transaction.description}</span>
                                     <div className="flex items-center gap-2">
-                                        <span className="text-xs text-slate-400">{new Date(t.date).toLocaleDateString()}</span>
+                                        <span className="text-xs text-slate-400">{new Date(transaction.date).toLocaleDateString()}</span>
                                         {isPending && <span className="text-[10px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-300 px-1.5 rounded">{t('transactions.pending')}</span>}
                                         {isCredit && <span className="text-[10px] font-bold bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-300 px-1.5 rounded">Crédito</span>}
                                     </div>
                                 </div>
                             </div>
-                            <span className={`font-bold ${isPending ? 'text-slate-500 dark:text-slate-400' : (t.type === 'INCOME' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400')}`}>
-                                {t.type === 'INCOME' ? '+' : '-'} R$ {t.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                            <span className={`font-bold ${isPending ? 'text-slate-500 dark:text-slate-400' : (transaction.type === 'INCOME' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400')}`}>
+                                {transaction.type === 'INCOME' ? '+' : '-'} R$ {transaction.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                             </span>
                         </div>
                         );
