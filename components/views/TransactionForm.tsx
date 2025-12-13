@@ -371,8 +371,8 @@ export const TransactionForm: React.FC = () => {
                           )}
 
                           {recurrenceType === 'RECURRING' && (
-                              <div className="grid grid-cols-3 gap-2">
-                                  {(['WEEKLY', 'MONTHLY', 'YEARLY'] as const).map((freq) => (
+                              <div className="grid grid-cols-2 gap-2">
+                                  {(['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'] as const).map((freq) => (
                                       <button
                                           key={freq}
                                           type="button"
@@ -383,7 +383,7 @@ export const TransactionForm: React.FC = () => {
                                               : 'bg-slate-50 border-slate-100 text-slate-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400'
                                           }`}
                                       >
-                                          {freq === 'WEEKLY' ? 'Semanal' : freq === 'MONTHLY' ? 'Mensal' : 'Anual'}
+                                          {freq === 'DAILY' ? 'Diário' : freq === 'WEEKLY' ? 'Semanal' : freq === 'MONTHLY' ? 'Mensal' : 'Anual'}
                                       </button>
                                   ))}
                               </div>

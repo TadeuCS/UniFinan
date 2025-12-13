@@ -68,6 +68,7 @@ export const EMPTY_STATE: AppState = {
   isLoading: false,
   settings: {
     theme: 'LIGHT',
+    language: 'pt-BR',
     isBalanceHidden: false,
     dashboardLayout: ['BALANCE', 'ACCOUNTS', 'CREDIT_CARDS', 'BUDGETS', 'EXPENSES_CHART'],
     openFinance: {

@@ -1,4 +1,5 @@
 
+
 import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
@@ -6,8 +7,9 @@ import { Icon } from '../ui/Icon';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { BANK_PROVIDERS } from '../../constants';
-import { Category, TransactionType, User, DashboardCardType } from '../../types';
+import { Category, TransactionType, User, DashboardCardType, AppLanguage } from '../../types';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from 'recharts';
+import { useTranslation } from 'react-i18next';
 
 // Constants
 const AVAILABLE_ICONS = ['restaurant', 'home', 'directions_car', 'attractions', 'payments', 'trending_up', 'shopping_bag', 'medical_services', 'school', 'pets', 'fitness_center', 'work', 'savings', 'flight', 'build', 'child_care', 'local_bar', 'movie', 'sports_esports', 'wifi', 'local_grocery_store', 'coffee', 'local_laundry_service', 'redeem'];
@@ -574,19 +576,20 @@ export const ReportsView: React.FC = () => {
 };
 
 export const SettingsView: React.FC = () => {
-    const { settings, toggleBalanceVisibility, setTheme, user, logout, updateDashboardLayout, toggleBiometrics, updateNotificationPreferences } = useApp();
+    const { settings, toggleBalanceVisibility, setTheme, setLanguage, user, logout, updateDashboardLayout, toggleBiometrics, updateNotificationPreferences } = useApp();
     const navigate = useNavigate();
+    const { t } = useTranslation();
     const [isLayoutModalOpen, setIsLayoutModalOpen] = useState(false);
     const [draggedItemIndex, setDraggedItemIndex] = useState<number | null>(null);
 
     // Names for the cards
     const CARD_NAMES: Record<DashboardCardType, string> = {
-        BALANCE: 'Saldo Principal',
-        ACCOUNTS: 'Lista de Contas',
-        CREDIT_CARDS: 'Cartões de Crédito',
-        BUDGETS: 'Metas e Orçamentos',
-        EXPENSES_CHART: 'Gráfico de Despesas',
-        GAMIFICATION: 'Nível e Conquistas'
+        BALANCE: t('common.balance'),
+        ACCOUNTS: t('sidebar.accounts'),
+        CREDIT_CARDS: t('sidebar.cards'),
+        BUDGETS: t('sidebar.budgets'),
+        EXPENSES_CHART: t('sidebar.extract'),
+        GAMIFICATION: t('sidebar.gamification')
     };
 
     const currentLayout = settings.dashboardLayout || ['BALANCE', 'ACCOUNTS', 'CREDIT_CARDS', 'BUDGETS', 'EXPENSES_CHART', 'GAMIFICATION'];
@@ -625,7 +628,7 @@ export const SettingsView: React.FC = () => {
 
     return (
         <div className="pb-20 space-y-6 animate-fade-in">
-             <PageHeader title="Configurações" />
+             <PageHeader title={t('settings.title')} />
              
              {/* General Settings */}
              <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700 overflow-hidden shadow-sm dark:shadow-black/20">
@@ -634,7 +637,7 @@ export const SettingsView: React.FC = () => {
                          <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300">
                              <Icon name={settings.theme === 'DARK' ? 'dark_mode' : 'light_mode'} size={18} />
                          </div>
-                         <span className="font-bold text-sm text-slate-700 dark:text-white">Tema Escuro</span>
+                         <span className="font-bold text-sm text-slate-700 dark:text-white">{t('settings.theme')}</span>
                      </div>
                      <button 
                         onClick={() => setTheme(settings.theme === 'DARK' ? 'LIGHT' : 'DARK')}
@@ -649,7 +652,7 @@ export const SettingsView: React.FC = () => {
                          <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300">
                              <Icon name={settings.isBalanceHidden ? 'visibility_off' : 'visibility'} size={18} />
                          </div>
-                         <span className="font-bold text-sm text-slate-700 dark:text-white">Ocultar Saldos</span>
+                         <span className="font-bold text-sm text-slate-700 dark:text-white">{t('settings.hideBalance')}</span>
                      </div>
                      <button 
                         onClick={toggleBalanceVisibility}
@@ -657,6 +660,31 @@ export const SettingsView: React.FC = () => {
                      >
                          <div className={`w-5 h-5 bg-white rounded-full shadow-sm transition-transform ${settings.isBalanceHidden ? 'translate-x-5' : ''}`} />
                      </button>
+                 </div>
+
+                 {/* LANGUAGE SELECTOR */}
+                 <div className="p-4 border-b border-slate-50 dark:border-slate-700">
+                     <div className="flex items-center gap-3 mb-3">
+                         <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300">
+                             <Icon name="language" size={18} />
+                         </div>
+                         <span className="font-bold text-sm text-slate-700 dark:text-white">{t('settings.language')}</span>
+                     </div>
+                     <div className="flex gap-2">
+                        {(['pt-BR', 'en-US', 'es-ES'] as const).map(lang => (
+                            <button
+                                key={lang}
+                                onClick={() => setLanguage(lang)}
+                                className={`flex-1 py-2 px-2 rounded-lg text-xs font-bold transition-all ${
+                                    settings.language === lang 
+                                    ? 'bg-slate-800 text-white dark:bg-white dark:text-slate-900 shadow-md' 
+                                    : 'bg-slate-50 text-slate-500 dark:bg-slate-900 dark:text-slate-400'
+                                }`}
+                            >
+                                {lang === 'pt-BR' ? 'Português' : lang === 'en-US' ? 'English' : 'Español'}
+                            </button>
+                        ))}
+                     </div>
                  </div>
                  
                  {/* Layout Customization Trigger */}
@@ -666,7 +694,7 @@ export const SettingsView: React.FC = () => {
                              <Icon name="dashboard_customize" size={18} />
                          </div>
                          <div>
-                             <p className="font-bold text-sm text-slate-700 dark:text-white">Personalizar Home</p>
+                             <p className="font-bold text-sm text-slate-700 dark:text-white">{t('settings.customizeHome')}</p>
                              <p className="text-xs text-slate-400">Reorganize os cards da tela inicial</p>
                          </div>
                      </div>
@@ -677,7 +705,7 @@ export const SettingsView: React.FC = () => {
              {/* NOTIFICATIONS SECTION */}
              <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700 overflow-hidden mt-6 shadow-sm dark:shadow-black/20">
                 <div className="p-4 border-b border-slate-50 dark:border-slate-700">
-                    <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Notificações Inteligentes</h3>
+                    <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">{t('settings.notifications')}</h3>
                 </div>
 
                 {/* Daily Reminder */}
@@ -777,7 +805,7 @@ export const SettingsView: React.FC = () => {
              {/* Security Section */}
              <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700 overflow-hidden mt-6 shadow-sm dark:shadow-black/20">
                  <div className="p-4 border-b border-slate-50 dark:border-slate-700">
-                     <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Segurança</h3>
+                     <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">{t('settings.security')}</h3>
                  </div>
                  
                  <div className="p-4 flex justify-between items-center">
@@ -786,7 +814,7 @@ export const SettingsView: React.FC = () => {
                              <Icon name="fingerprint" size={18} />
                          </div>
                          <div>
-                             <p className="font-bold text-sm text-slate-700 dark:text-white">Biometria</p>
+                             <p className="font-bold text-sm text-slate-700 dark:text-white">{t('settings.biometrics')}</p>
                              <p className="text-xs text-slate-400">Usar TouchID/FaceID para entrar</p>
                          </div>
                      </div>
@@ -802,7 +830,7 @@ export const SettingsView: React.FC = () => {
              {/* Integrations Section */}
              <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700 overflow-hidden mt-6 shadow-sm dark:shadow-black/20">
                  <div className="p-4 border-b border-slate-50 dark:border-slate-700">
-                     <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Integrações</h3>
+                     <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">{t('settings.integrations')}</h3>
                  </div>
                  
                  <div className="p-4 flex justify-between items-center">
@@ -811,15 +839,15 @@ export const SettingsView: React.FC = () => {
                              <Icon name="account_balance" size={18} />
                          </div>
                          <div>
-                             <p className="font-bold text-sm text-slate-700 dark:text-white">Open Finance</p>
+                             <p className="font-bold text-sm text-slate-700 dark:text-white">{t('settings.openFinance')}</p>
                              <p className="text-xs text-slate-400">Sincronizar bancos automaticamente</p>
                          </div>
                      </div>
                      <div className="flex items-center gap-2">
                          {settings.openFinance.enabled ? (
-                             <span className="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-1 rounded-full">Ativo</span>
+                             <span className="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-1 rounded-full">{t('common.available')}</span>
                          ) : (
-                             <button className="text-xs font-bold text-primary-600 hover:text-primary-700 dark:text-primary-400">Conectar</button>
+                             <button className="text-xs font-bold text-primary-600 hover:text-primary-700 dark:text-primary-400">{t('common.add')}</button>
                          )}
                      </div>
                  </div>
@@ -831,7 +859,7 @@ export const SettingsView: React.FC = () => {
                              <Icon name="upload_file" size={18} />
                          </div>
                          <div>
-                             <p className="font-bold text-sm text-slate-700 dark:text-white">Importar Fatura PDF</p>
+                             <p className="font-bold text-sm text-slate-700 dark:text-white">{t('settings.importPdf')}</p>
                              <p className="text-xs text-slate-400">Conciliação automática via IA</p>
                          </div>
                      </div>
@@ -844,7 +872,7 @@ export const SettingsView: React.FC = () => {
                      <div className="w-8 h-8 bg-red-50 rounded-full flex items-center justify-center">
                          <Icon name="logout" size={18} />
                      </div>
-                     <span className="font-bold text-sm">Sair da Conta</span>
+                     <span className="font-bold text-sm">{t('sidebar.logout')}</span>
                  </button>
              </div>
              
@@ -893,7 +921,7 @@ export const SettingsView: React.FC = () => {
                             </div>
                         ))}
                      </div>
-                     <Button className="mt-4" fullWidth onClick={() => setIsLayoutModalOpen(false)}>Concluir</Button>
+                     <Button className="mt-4" fullWidth onClick={() => setIsLayoutModalOpen(false)}>{t('common.confirm')}</Button>
                  </div>
              </Modal>
         </div>

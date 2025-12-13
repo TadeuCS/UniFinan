@@ -1,9 +1,11 @@
 
+
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { Icon } from './Icon';
 import { Button } from './Button';
+import { useTranslation } from 'react-i18next';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -13,6 +15,7 @@ interface SidebarProps {
 // Internal Component for the actual menu content
 export const SidebarContent: React.FC<{ onClose?: () => void, variant?: 'mobile' | 'desktop' }> = ({ onClose, variant = 'mobile' }) => {
     const { user, logout, shareApp } = useApp();
+    const { t } = useTranslation();
 
     const handleShare = async () => {
         const url = shareApp();
@@ -87,34 +90,34 @@ export const SidebarContent: React.FC<{ onClose?: () => void, variant?: 'mobile'
                 
                 {/* SECTION 1: MAIN */}
                 <div>
-                    <p className="px-3 text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">Principal</p>
-                    <MenuItem to="/" icon="dashboard" label="Visão Geral" />
-                    <MenuItem to="/transactions" icon="receipt_long" label="Extrato Completo" />
+                    <p className="px-3 text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">{t('sidebar.main')}</p>
+                    <MenuItem to="/" icon="dashboard" label={t('sidebar.dashboard')} />
+                    <MenuItem to="/transactions" icon="receipt_long" label={t('sidebar.extract')} />
                 </div>
     
                 {/* SECTION 2: MANAGEMENT */}
                 <div>
-                    <p className="px-3 text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">Gerenciamento</p>
-                    <MenuItem to="/members" icon="group" label="Membros da Família" />
-                    <MenuItem to="/accounts" icon="account_balance" label="Contas Bancárias" />
-                    <MenuItem to="/cards" icon="credit_card" label="Cartões de Crédito" />
-                    <MenuItem to="/categories" icon="category" label="Categorias" />
-                    <MenuItem to="/goals" icon="flag" label="Sonhos & Objetivos" />
-                    <MenuItem to="/budgets" icon="account_balance_wallet" label="Orçamentos" />
+                    <p className="px-3 text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">{t('sidebar.management')}</p>
+                    <MenuItem to="/members" icon="group" label={t('sidebar.members')} />
+                    <MenuItem to="/accounts" icon="account_balance" label={t('sidebar.accounts')} />
+                    <MenuItem to="/cards" icon="credit_card" label={t('sidebar.cards')} />
+                    <MenuItem to="/categories" icon="category" label={t('sidebar.categories')} />
+                    <MenuItem to="/goals" icon="flag" label={t('sidebar.goals')} />
+                    <MenuItem to="/budgets" icon="account_balance_wallet" label={t('sidebar.budgets')} />
                 </div>
     
                 {/* SECTION 3: ANALYSIS */}
                 <div>
-                    <p className="px-3 text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">Análise</p>
-                    <MenuItem to="/reports" icon="bar_chart" label="Relatórios" />
-                    <MenuItem to="/gamification" icon="trophy" label="Financial Bonding" />
+                    <p className="px-3 text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">{t('sidebar.analysis')}</p>
+                    <MenuItem to="/reports" icon="bar_chart" label={t('sidebar.reports')} />
+                    <MenuItem to="/gamification" icon="trophy" label={t('sidebar.gamification')} />
                 </div>
     
                 {/* SECTION 4: SYSTEM */}
                 <div>
-                    <p className="px-3 text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">Sistema</p>
-                    <MenuItem to="/settings" icon="settings" label="Configurações" />
-                    <ActionItem icon="share" label="Indicar para Amigo" onClick={handleShare} colorClass="text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-900/30 font-medium" />
+                    <p className="px-3 text-xs font-bold text-slate-400 uppercase mb-2 tracking-wider">{t('sidebar.system')}</p>
+                    <MenuItem to="/settings" icon="settings" label={t('sidebar.settings')} />
+                    <ActionItem icon="share" label={t('sidebar.invite')} onClick={handleShare} colorClass="text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-900/30 font-medium" />
                 </div>
             </div>
     
@@ -122,7 +125,7 @@ export const SidebarContent: React.FC<{ onClose?: () => void, variant?: 'mobile'
             <div className="p-4 border-t border-slate-100 dark:border-slate-800">
                  <Button variant="ghost" fullWidth onClick={logout} className="text-red-500 hover:bg-red-50 hover:text-red-600 dark:text-red-400 dark:hover:bg-red-900/20 justify-start px-3">
                       <Icon name="logout" size={20} />
-                      Sair da Conta
+                      {t('sidebar.logout')}
                  </Button>
             </div>
         </div>

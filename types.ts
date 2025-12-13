@@ -1,4 +1,5 @@
 
+
 export type TransactionType = 'EXPENSE' | 'INCOME' | 'TRANSFER';
 
 export type RecurrenceFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
@@ -137,8 +138,11 @@ export interface NotificationSchedule {
   billAlerts: boolean; // Automatic alerts for due dates
 }
 
+export type AppLanguage = 'pt-BR' | 'en-US' | 'es-ES';
+
 export interface AppSettings {
   theme: 'LIGHT' | 'DARK';
+  language: AppLanguage;
   isBalanceHidden: boolean;
   dashboardLayout: DashboardCardType[];
   openFinance: {

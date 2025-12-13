@@ -5,6 +5,10 @@ import { Icon } from '../ui/Icon';
 import { useFinancialStats } from '../../hooks/useFinancialStats';
 import { BalanceCard } from '../dashboard/BalanceCard';
 import { QuickActions } from '../dashboard/QuickActions';
+import { Button } from '../ui/Button';
+import { Modal } from '../ui/Modal';
+import { useTranslation } from 'react-i18next';
+import { DashboardCardType } from '../../types';
 import { 
     AccountsWidget, 
     CreditCardsWidget, 
@@ -14,15 +18,52 @@ import {
 } from '../dashboard/DashboardWidgets';
 
 export const Dashboard: React.FC = () => {
-  const { accounts, creditCards, gamification, settings } = useApp();
+  const { accounts, creditCards, gamification, settings, updateDashboardLayout } = useApp();
+  const { t } = useTranslation();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showProvisioned, setShowProvisioned] = useState(true);
+
+  // Customization State
+  const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
+  const [draggedItemIndex, setDraggedItemIndex] = useState<number | null>(null);
 
   // Hook handles all math logic
   const { monthStats, pieData, budgetsData, isCurrentMonth } = useFinancialStats(selectedDate, showProvisioned);
 
   // Layout Config
   const layout = settings.dashboardLayout || ['BALANCE', 'ACCOUNTS', 'CREDIT_CARDS', 'BUDGETS', 'EXPENSES_CHART', 'GAMIFICATION'];
+
+  const CARD_NAMES: Record<DashboardCardType, string> = {
+      BALANCE: t('common.balance'),
+      ACCOUNTS: t('sidebar.accounts'),
+      CREDIT_CARDS: t('sidebar.cards'),
+      BUDGETS: t('sidebar.budgets'),
+      EXPENSES_CHART: t('sidebar.extract'),
+      GAMIFICATION: t('sidebar.gamification')
+  };
+
+  // --- Layout Reordering Logic ---
+  const moveItem = (index: number, direction: 'UP' | 'DOWN') => {
+      const newLayout = [...layout];
+      if (direction === 'UP' && index > 0) {
+          [newLayout[index], newLayout[index - 1]] = [newLayout[index - 1], newLayout[index]];
+      } else if (direction === 'DOWN' && index < newLayout.length - 1) {
+          [newLayout[index], newLayout[index + 1]] = [newLayout[index + 1], newLayout[index]];
+      }
+      updateDashboardLayout(newLayout);
+  };
+
+  const handleDragStart = (index: number) => setDraggedItemIndex(index);
+  const handleDragOver = (e: React.DragEvent) => e.preventDefault();
+  
+  const handleDrop = (dropIndex: number) => {
+      if (draggedItemIndex === null || draggedItemIndex === dropIndex) return;
+      const newLayout = [...layout];
+      const item = newLayout.splice(draggedItemIndex, 1)[0];
+      newLayout.splice(dropIndex, 0, item);
+      updateDashboardLayout(newLayout);
+      setDraggedItemIndex(null);
+  };
 
   // --- Date Navigation ---
   const navigateMonth = (direction: 'prev' | 'next') => {
@@ -32,21 +73,31 @@ export const Dashboard: React.FC = () => {
   };
 
   const DateNavigator = () => (
-    <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-2 rounded-2xl shadow-sm dark:shadow-black/20 border border-slate-100 dark:border-slate-700 mb-6 w-full">
-         <button onClick={() => navigateMonth('prev')} className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 transition-colors">
-            <Icon name="chevron_left" />
-         </button>
-         
-         <div className="text-center">
-            <h2 className="text-lg font-bold text-slate-800 dark:text-white capitalize">
-                {selectedDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
-            </h2>
-            {isCurrentMonth && <span className="text-[10px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-bold">Mês Atual</span>}
-         </div>
+    <div className="flex items-center gap-2 mb-6">
+        <div className="flex-1 flex items-center justify-between bg-white dark:bg-slate-800 p-2 rounded-2xl shadow-sm dark:shadow-black/20 border border-slate-100 dark:border-slate-700">
+            <button onClick={() => navigateMonth('prev')} className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 transition-colors">
+                <Icon name="chevron_left" />
+            </button>
+            
+            <div className="text-center">
+                <h2 className="text-lg font-bold text-slate-800 dark:text-white capitalize">
+                    {selectedDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
+                </h2>
+                {isCurrentMonth && <span className="text-[10px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-bold">Mês Atual</span>}
+            </div>
 
-         <button onClick={() => navigateMonth('next')} className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 transition-colors">
-            <Icon name="chevron_right" />
-         </button>
+            <button onClick={() => navigateMonth('next')} className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 transition-colors">
+                <Icon name="chevron_right" />
+            </button>
+        </div>
+        
+        <button 
+            onClick={() => setIsCustomizeOpen(true)}
+            className="bg-white dark:bg-slate-800 p-3.5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 text-slate-500 hover:text-primary-600 hover:border-primary-200 transition-colors"
+            title="Organizar Dashboard"
+        >
+            <Icon name="tune" size={24} />
+        </button>
     </div>
   );
 
@@ -95,6 +146,51 @@ export const Dashboard: React.FC = () => {
               </div>
           ))}
       </div>
+
+      {/* Customization Modal */}
+      <Modal isOpen={isCustomizeOpen} onClose={() => setIsCustomizeOpen(false)} title="Organizar Dashboard">
+         <div className="space-y-2">
+             <p className="text-xs text-slate-500 mb-4 px-1">
+                Arraste os itens para reordenar a tela inicial.
+             </p>
+             <div className="space-y-2">
+                {layout.map((card, index) => (
+                    <div 
+                        key={card} 
+                        draggable
+                        onDragStart={() => handleDragStart(index)}
+                        onDragOver={handleDragOver}
+                        onDrop={() => handleDrop(index)}
+                        className={`flex items-center justify-between p-3 bg-white dark:bg-slate-700 rounded-xl border border-slate-200 dark:border-slate-600 cursor-move transition-all ${
+                            draggedItemIndex === index ? 'opacity-50 border-dashed border-primary-500' : 'hover:border-primary-300 dark:hover:border-slate-500'
+                        }`}
+                    >
+                        <div className="flex items-center gap-3">
+                            <Icon name="drag_indicator" className="text-slate-300 cursor-grab active:cursor-grabbing" size={20} />
+                            <span className="font-bold text-sm text-slate-700 dark:text-white">{CARD_NAMES[card as DashboardCardType]}</span>
+                        </div>
+                        <div className="flex gap-1">
+                            <button 
+                                onClick={() => moveItem(index, 'UP')} 
+                                disabled={index === 0}
+                                className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-30 text-slate-500 dark:text-slate-300 transition-colors"
+                            >
+                                <Icon name="keyboard_arrow_up" size={20} />
+                            </button>
+                            <button 
+                                onClick={() => moveItem(index, 'DOWN')} 
+                                disabled={index === layout.length - 1}
+                                className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-30 text-slate-500 dark:text-slate-300 transition-colors"
+                            >
+                                <Icon name="keyboard_arrow_down" size={20} />
+                            </button>
+                        </div>
+                    </div>
+                ))}
+             </div>
+             <Button className="mt-4" fullWidth onClick={() => setIsCustomizeOpen(false)}>Concluir</Button>
+         </div>
+      </Modal>
     </div>
   );
 };

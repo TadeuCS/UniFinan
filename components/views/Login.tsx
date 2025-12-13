@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
@@ -5,8 +6,22 @@ import { Icon } from '../ui/Icon';
 import { User } from '../../types';
 import { Button } from '../ui/Button';
 
+// Helper for safe storage
+const safeStorage = {
+  getItem: (key: string) => {
+    try {
+      return localStorage.getItem(key);
+    } catch (e) { return null; }
+  },
+  setItem: (key: string, value: string) => {
+    try {
+      localStorage.setItem(key, value);
+    } catch (e) { }
+  }
+};
+
 export const Login: React.FC = () => {
-  const { login, isAuthLoading, familyMembers, activateMember } = useApp();
+  const { login, isAuthLoading, familyMembers, activateMember, isDemoMode } = useApp();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   
@@ -26,9 +41,13 @@ export const Login: React.FC = () => {
 
   // Load saved profiles & Check for Invites
   useEffect(() => {
-    const stored = localStorage.getItem('finance_saved_profiles');
-    if (stored) {
-      setSavedAccounts(JSON.parse(stored));
+    if (isDemoMode) {
+        const stored = safeStorage.getItem('finance_saved_profiles');
+        if (stored) {
+          try {
+            setSavedAccounts(JSON.parse(stored));
+          } catch (e) { console.error('Error parsing profiles', e); }
+        }
     }
 
     // Check for invite token
@@ -54,9 +73,15 @@ export const Login: React.FC = () => {
             setInviteStatus('INVALID');
         }
     }
-  }, [searchParams, familyMembers]);
+  }, [searchParams, familyMembers, isDemoMode]);
 
   const handleLoginClick = () => {
+    // If Real Mode, go directly to Email or OAuth (Skip Chooser unless we have multi-session support, which we don't)
+    if (!isDemoMode) {
+        setViewStage('CREATE_EMAIL'); // Reusing the email input UI for Magic Link / Real Login
+        return;
+    }
+
     if (savedAccounts.length > 0) {
       setViewStage('CHOOSER');
     } else {
@@ -64,10 +89,21 @@ export const Login: React.FC = () => {
     }
   };
 
-  const executeLogin = (user: User) => {
+  // Triggered by "Entrar com Google"
+  const handleGoogleLogin = () => {
+      if (isAuthLoading) return;
+      
+      if (isDemoMode) {
+          handleLoginClick(); // Go to fake flow
+      } else {
+          login('GOOGLE'); // Trigger real OAuth
+      }
+  };
+
+  const executeDemoLogin = (user: User) => {
     setViewStage('LOADING_AUTH');
     setTimeout(() => {
-        login(user);
+        login('DEMO', user);
         // Persist session only (AppContext handles logic, but we ensure profile is saved)
         const existingIndex = savedAccounts.findIndex(u => u.id === user.id);
         let updatedAccounts = [...savedAccounts];
@@ -77,9 +113,9 @@ export const Login: React.FC = () => {
             updatedAccounts.push(user);
         }
         setSavedAccounts(updatedAccounts);
-        localStorage.setItem('finance_saved_profiles', JSON.stringify(updatedAccounts));
+        safeStorage.setItem('finance_saved_profiles', JSON.stringify(updatedAccounts));
         navigate('/');
-    }, 1500); // Simulate network delay for realism
+    }, 1500); 
   };
 
   const handleInviteLogin = (e: React.FormEvent) => {
@@ -99,23 +135,29 @@ export const Login: React.FC = () => {
       }
 
       activateMember(invitedUser.id);
-      executeLogin({ ...invitedUser, status: 'ACTIVE' });
+      executeDemoLogin({ ...invitedUser, status: 'ACTIVE' });
   };
 
   const handleCreateNext = (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // --- REAL MODE: Magic Link ---
+    if (!isDemoMode && newEmail) {
+        login('EMAIL', { email: newEmail });
+        return;
+    }
+
+    // --- DEMO MODE: Mock User Creation ---
     if (viewStage === 'CREATE_EMAIL' && newEmail) {
       // Check if email already exists in saved profiles
       const existing = savedAccounts.find(u => u.email.toLowerCase() === newEmail.toLowerCase());
       if (existing) {
-        executeLogin(existing);
+        executeDemoLogin(existing);
       } else {
         setViewStage('CREATE_NAME');
       }
     } else if (viewStage === 'CREATE_NAME' && newName) {
-      // Generate consistent Avatar based on name
       const encodedName = encodeURIComponent(newName);
-      // We use a deterministic background color based on name length to keep it consistent for the same user
       const colors = ['0D8ABC', 'E91E63', '9C27B0', '673AB7', '3F51B5', '009688', '4CAF50', 'FF9800', 'FF5722', '795548'];
       const colorIndex = newName.length % colors.length;
       const bg = colors[colorIndex];
@@ -133,7 +175,7 @@ export const Login: React.FC = () => {
         }
       };
 
-      executeLogin(newUser);
+      executeDemoLogin(newUser);
     }
   };
 
@@ -141,7 +183,7 @@ export const Login: React.FC = () => {
       e.stopPropagation();
       const updated = savedAccounts.filter(u => u.id !== userId);
       setSavedAccounts(updated);
-      localStorage.setItem('finance_saved_profiles', JSON.stringify(updated));
+      safeStorage.setItem('finance_saved_profiles', JSON.stringify(updated));
       if (updated.length === 0) setViewStage('LANDING');
   };
 
@@ -170,6 +212,7 @@ export const Login: React.FC = () => {
       {/* --- STATE: INVITE FLOW --- */}
       {!isAuthLoading && viewStage === 'INVITE_FLOW' && (
           <div className="flex flex-col flex-1">
+              {/* Invite UI Remains Same - Logic adjusted in handler */}
               <div className="text-center mb-6">
                  <div className="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-full mx-auto flex items-center justify-center mb-4 animate-pulse">
                     <Icon name="mail" size={32} />
@@ -235,8 +278,9 @@ export const Login: React.FC = () => {
             </p>
 
             <button 
-                onClick={handleLoginClick}
-                className="w-full flex items-center justify-center gap-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium py-3 px-4 rounded-full transition-all shadow-sm active:scale-95 group relative overflow-hidden"
+                onClick={handleGoogleLogin}
+                disabled={isAuthLoading}
+                className="w-full flex items-center justify-center gap-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium py-3 px-4 rounded-full transition-all shadow-sm active:scale-95 group relative overflow-hidden disabled:opacity-70 disabled:cursor-not-allowed"
             >
                 <div className="absolute inset-0 w-full h-full bg-slate-50 opacity-0 group-hover:opacity-100 transition-opacity"></div>
                 <div className="relative flex items-center gap-3">
@@ -245,14 +289,22 @@ export const Login: React.FC = () => {
                 </div>
             </button>
             
+            {/* Show "Ambiente Seguro" text only in Real Mode to assure users, or "Simulado" in Demo */}
             <p className="mt-8 text-[10px] text-slate-400 text-center">
-                Ambiente seguro simulado.
+                {isDemoMode ? 'Ambiente seguro simulado.' : 'Login seguro via Supabase Auth.'}
             </p>
+            
+            {/* Link to trigger email login manual flow */}
+            {!isDemoMode && (
+                <button onClick={() => setViewStage('CREATE_EMAIL')} className="mt-2 text-xs text-blue-600 hover:underline">
+                    Ou entrar com email
+                </button>
+            )}
         </div>
       )}
 
-      {/* --- STATE: ACCOUNT CHOOSER --- */}
-      {!isAuthLoading && viewStage === 'CHOOSER' && (
+      {/* --- STATE: ACCOUNT CHOOSER (DEMO ONLY) --- */}
+      {!isAuthLoading && viewStage === 'CHOOSER' && isDemoMode && (
           <div className="flex flex-col flex-1 animate-fade-in">
               <div className="text-center mb-6">
                  <h2 className="text-xl font-medium text-slate-800">Escolha uma conta</h2>
@@ -262,7 +314,7 @@ export const Login: React.FC = () => {
                  {savedAccounts.map(acc => (
                     <div 
                        key={acc.id}
-                       onClick={() => executeLogin(acc)}
+                       onClick={() => executeDemoLogin(acc)}
                        className="w-full py-3 flex items-center gap-4 hover:bg-slate-50 p-2 rounded-xl transition-colors cursor-pointer group relative"
                     >
                        <img src={acc.avatar} alt={acc.name} className="w-10 h-10 rounded-full border border-slate-100 shadow-sm" />
@@ -294,7 +346,7 @@ export const Login: React.FC = () => {
           </div>
       )}
 
-      {/* --- STATE: CREATE (EMAIL) --- */}
+      {/* --- STATE: CREATE/LOGIN (EMAIL) --- */}
       {!isAuthLoading && viewStage === 'CREATE_EMAIL' && (
           <form onSubmit={handleCreateNext} className="flex flex-col flex-1 animate-fade-in">
              <div className="text-center mb-10">
@@ -302,7 +354,7 @@ export const Login: React.FC = () => {
                     <GoogleLogo />
                  </div>
                  <h2 className="text-2xl font-medium text-slate-900">Fazer login</h2>
-                 <p className="text-base text-slate-600 mt-2">Use sua Conta do Google</p>
+                 <p className="text-base text-slate-600 mt-2">{isDemoMode ? 'Use sua Conta do Google' : 'Receba um link de acesso'}</p>
               </div>
 
               <div className="flex-1 space-y-8">
@@ -328,18 +380,21 @@ export const Login: React.FC = () => {
                     </label>
                  </div>
                  
-                 <div className="text-sm text-blue-700 font-bold cursor-pointer hover:bg-blue-50 w-fit px-1 rounded">
-                    Esqueceu seu e-mail?
-                 </div>
+                 {isDemoMode && (
+                     <div className="text-sm text-blue-700 font-bold cursor-pointer hover:bg-blue-50 w-fit px-1 rounded">
+                        Esqueceu seu e-mail?
+                     </div>
+                 )}
 
                  <div className="text-sm text-slate-600">
-                    Não está no seu computador? Use o modo Convidado para fazer login com privacidade. <span className="text-blue-700 font-bold cursor-pointer">Saiba mais</span>
+                    {!isDemoMode && 'Enviaremos um Magic Link seguro para seu email.'}
+                    {isDemoMode && <span>Não está no seu computador? Use o modo Convidado para fazer login com privacidade. <span className="text-blue-700 font-bold cursor-pointer">Saiba mais</span></span>}
                  </div>
               </div>
 
               <div className="flex justify-between items-center mt-10">
-                 <button type="button" onClick={() => setViewStage(savedAccounts.length > 0 ? 'CHOOSER' : 'LANDING')} className="text-blue-600 font-bold text-sm hover:bg-blue-50 px-4 py-2 rounded transition-colors">
-                    Tentar outra conta
+                 <button type="button" onClick={() => setViewStage(savedAccounts.length > 0 && isDemoMode ? 'CHOOSER' : 'LANDING')} className="text-blue-600 font-bold text-sm hover:bg-blue-50 px-4 py-2 rounded transition-colors">
+                    {isDemoMode && savedAccounts.length > 0 ? 'Tentar outra conta' : 'Voltar'}
                  </button>
                  <button type="submit" className="bg-blue-600 text-white font-bold text-sm px-6 py-2 rounded-full hover:bg-blue-700 shadow-sm transition-colors">
                     Avançar
@@ -348,8 +403,8 @@ export const Login: React.FC = () => {
           </form>
       )}
 
-      {/* --- STATE: CREATE (NAME) --- */}
-      {!isAuthLoading && viewStage === 'CREATE_NAME' && (
+      {/* --- STATE: CREATE (NAME) - DEMO ONLY --- */}
+      {!isAuthLoading && viewStage === 'CREATE_NAME' && isDemoMode && (
           <form onSubmit={handleCreateNext} className="flex flex-col flex-1 animate-fade-in">
              <div className="text-center mb-10">
                  <div className="flex justify-center mb-4">
