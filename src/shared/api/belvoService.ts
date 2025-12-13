@@ -1,4 +1,4 @@
-import { Account, Transaction, TransactionType } from '../types';
+import { Account, Transaction, TransactionType } from '@shared/types';
 
 /**
  * Service to handle Open Finance integrations via Belvo.

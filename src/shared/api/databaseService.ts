@@ -1,7 +1,7 @@
 
-import { supabase } from '../lib/supabase';
-import { Account, Transaction, Category, Goal, CreditCard, AppState } from '../types';
-import { DEFAULT_CATEGORIES, MOCK_USER } from '../constants';
+import { supabase } from '@shared/lib/supabase';
+import { Account, Transaction, Category, Goal, CreditCard, AppState } from '@shared/types';
+import { DEFAULT_CATEGORIES, MOCK_USER } from '@shared/config/constants';
 
 // Helper to map DB snake_case to App camelCase
 const mapTransactionFromDB = (t: any): Transaction => ({
