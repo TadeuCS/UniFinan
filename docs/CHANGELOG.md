@@ -2,11 +2,38 @@
 
 Este arquivo mantém um registro vivo de todas as alterações, funcionalidades e melhorias implementadas no projeto.
 
+## [2.0.0] - 2025-01-20
+### 🎉 Migração Arquitetural Completa
+- **Feature-Sliced Design (FSD)**:
+  - Reestruturação completa do codebase para arquitetura escalável
+  - 30+ componentes migrados para estrutura em camadas (app, pages, widgets, shared)
+  - Path aliases configurados (@app, @pages, @widgets, @features, @entities, @shared)
+  - Barrel exports implementados em todos os módulos
+
+- **Melhorias de Build**:
+  - Vite configurado com porta 3000 (era 5173)
+  - TypeScript atualizado com path mappings
+  - ESLint instalado com plugins TypeScript e React
+  - Tempo de build reduzido para ~3.6s
+
+- **Qualidade de Código**:
+  - 6.557 linhas de código legado removidas
+  - 200+ imports atualizados automaticamente
+  - Scripts de linting adicionados (npm run lint, npm run lint:fix)
+  - Documentação atualizada (architecture.md, MIGRATION-FSD-COMPLETED.md)
+
+- **Breaking Changes**:
+  - Estrutura de diretórios completamente reorganizada
+  - Imports atualizados para usar aliases (@shared/ui, @pages/dashboard, etc.)
+  - Entry point movido para src/main.tsx
+
 ## [Unreleased / Em Desenvolvimento]
 ### Planejado
 - Integração com Supabase (Auth e Database).
 - Sincronização via Open Finance.
 - Modo Dark Theme completo.
+- Testes unitários com Vitest.
+- CI/CD com GitHub Actions.
 
 ## [1.1.8-beta] - 2024-05-23
 ### Melhorias de UI/UX
