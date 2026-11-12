@@ -17,7 +17,7 @@ export const IconSelect: React.FC<IconSelectProps> = ({
   onChange,
   columns = 6,
   size = 'md',
-  color = 'bg-primary-600 dark:bg-primary-700',
+  color = 'bg-primary-700 dark:bg-primary-700',
   className = '',
 }) => {
   const gridColumns = {
@@ -44,8 +44,8 @@ export const IconSelect: React.FC<IconSelectProps> = ({
           onClick={() => onChange(icon)}
           className={`${sizeClasses.button} rounded-xl transition-all border-2 ${
             selected === icon
-              ? `${color} text-white border-transparent shadow-md scale-105`
-              : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-transparent hover:bg-slate-100 dark:hover:bg-slate-700'
+              ? `${color} text-white border-transparent scale-105`
+              : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-transparent hover:bg-slate-100 dark:hover:bg-slate-700'
           }`}
         >
           <Icon name={icon} size={sizeClasses.icon} />

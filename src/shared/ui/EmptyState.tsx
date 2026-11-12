@@ -50,15 +50,15 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       {...props}
     >
       <div
-        className={`${sizeClasses.icon} bg-slate-50 dark:bg-slate-800 rounded-full flex items-center justify-center mb-4 text-slate-400 dark:text-slate-500`}
+        className={`${sizeClasses.icon} bg-slate-50 dark:bg-slate-800 rounded-full flex items-center justify-center mb-4 text-slate-600 dark:text-slate-400`}
       >
         <Icon name={icon} size={sizeClasses.iconSize} />
       </div>
-      <h3 className={`${sizeClasses.title} font-bold text-slate-800 dark:text-white mb-1`}>
+      <h3 className={`${sizeClasses.title} font-semibold text-slate-900 dark:text-slate-100 mb-1`}>
         {title}
       </h3>
       {description && (
-        <p className={`${sizeClasses.description} text-slate-500 dark:text-slate-400 mb-4 max-w-sm`}>
+        <p className={`${sizeClasses.description} text-slate-600 dark:text-slate-400 mb-4 max-w-sm`}>
           {description}
         </p>
       )}

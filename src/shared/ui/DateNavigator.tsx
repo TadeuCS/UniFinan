@@ -44,17 +44,17 @@ export const DateNavigator: React.FC<DateNavigatorProps> = ({
       <div className={`flex items-center gap-2 ${className}`}>
         <button
           onClick={() => navigateMonth('prev')}
-          className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors"
+          className="size-11 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors"
           aria-label="Mês anterior"
         >
           <Icon name="chevron_left" size={20} />
         </button>
-        <span className="text-sm font-bold text-slate-800 dark:text-white min-w-[140px] text-center">
+        <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 min-w-[140px] text-center capitalize">
           {formatDate()}
         </span>
         <button
           onClick={() => navigateMonth('next')}
-          className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors"
+          className="size-11 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors"
           aria-label="Próximo mês"
         >
           <Icon name="chevron_right" size={20} />
@@ -65,28 +65,28 @@ export const DateNavigator: React.FC<DateNavigatorProps> = ({
 
   return (
     <div
-      className={`flex items-center justify-between bg-white dark:bg-slate-800 p-2 rounded-2xl shadow-sm dark:shadow-black/20 border border-slate-100 dark:border-slate-700 ${className}`}
+      className={`flex items-center justify-between bg-white dark:bg-slate-900 p-2 rounded-card border border-slate-200 dark:border-slate-800 ${className}`}
     >
       <button
         onClick={() => navigateMonth('prev')}
-        className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors"
+        className="size-11 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
         aria-label="Mês anterior"
       >
         <Icon name="chevron_left" />
       </button>
       <div className="flex flex-col items-center px-4">
-        <span className="text-sm font-bold text-slate-800 dark:text-white">
+        <span className="text-base font-semibold text-slate-900 dark:text-slate-100 capitalize">
           {formatDate()}
         </span>
         {isCurrentMonth() && (
-          <span className="text-[10px] text-primary-600 dark:text-primary-400 font-bold">
+          <span className="text-xs text-primary-700 dark:text-primary-400 font-semibold">
             Mês atual
           </span>
         )}
       </div>
       <button
         onClick={() => navigateMonth('next')}
-        className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors"
+        className="size-11 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
         aria-label="Próximo mês"
       >
         <Icon name="chevron_right" />
