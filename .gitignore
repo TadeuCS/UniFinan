@@ -121,3 +121,8 @@ dist
 # Vite
 dist-ssr
 *.local
+
+# Ferramentas locais
+.claude/worktrees/
+.playwright-mcp/
+CHECKPOINT.md
