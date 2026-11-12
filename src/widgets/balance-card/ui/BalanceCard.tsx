@@ -22,7 +22,7 @@ interface BalanceCardProps {
 export const BalanceCard: React.FC<BalanceCardProps> = ({ stats, showProvisioned, onToggleProvisioned, isCurrentMonth }) => {
     const { money } = useMoney();
     const segment = (active: boolean) =>
-        `min-h-8 px-3 rounded-full text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${active
+        `min-h-11 px-3 rounded-full text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${active
             ? 'bg-white text-slate-900 font-semibold shadow-sm dark:bg-slate-700 dark:text-slate-100'
             : 'text-slate-600 font-medium dark:text-slate-400'}`;
 

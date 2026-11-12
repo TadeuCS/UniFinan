@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useApp } from '@app/providers/AppProvider';
 import { Icon } from './Icon';
 import { Button } from './Button';
 import { Modal } from './Modal';
 import { Avatar } from './Avatar';
+import { useDialog } from './useDialog';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -151,6 +152,16 @@ export const SidebarContent: React.FC<{ onClose?: () => void, variant?: 'mobile'
     );
 };
 
+const Drawer: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useDialog(ref, onClose);
+  return (
+    <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-y-0 left-0 w-[85%] max-w-xs z-50 shadow-xl flex flex-col animate-slide-in-left md:hidden bg-white dark:bg-slate-900 focus:outline-none">
+       <SidebarContent onClose={onClose} variant="mobile" />
+    </div>
+  );
+};
+
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   if (!isOpen) return null;
 
@@ -161,9 +172,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
         onClick={onClose}
         aria-hidden="true"
       />
-      <div role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-y-0 left-0 w-[85%] max-w-xs z-50 shadow-xl flex flex-col animate-slide-in-left md:hidden bg-white dark:bg-slate-900">
-         <SidebarContent onClose={onClose} variant="mobile" />
-      </div>
+      <Drawer onClose={onClose} />
     </>
   );
 };

@@ -24,14 +24,8 @@ export const PrivateLayout: React.FC = () => {
   const showBottomNav = !isSidebarOpen && mainTabsRoutes.includes(location.pathname);
   const pageTitle = PAGE_TITLES[location.pathname] ?? 'UniFinan';
 
-  // Fecha o menu ao navegar e com a tecla Esc.
+  // Fecha o menu ao navegar (Esc e foco ficam no proprio dialog da gaveta).
   useEffect(() => { setIsSidebarOpen(false); }, [location.pathname]);
-  useEffect(() => {
-    if (!isSidebarOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsSidebarOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isSidebarOpen]);
 
   const navItems = [
     { to: '/', icon: 'home', label: 'Início' },

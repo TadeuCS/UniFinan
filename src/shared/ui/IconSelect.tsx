@@ -42,6 +42,8 @@ export const IconSelect: React.FC<IconSelectProps> = ({
           key={icon}
           type="button"
           onClick={() => onChange(icon)}
+          aria-label={icon.replace(/_/g, ' ')}
+          aria-pressed={selected === icon}
           className={`${sizeClasses.button} rounded-xl transition-all border-2 ${
             selected === icon
               ? `${color} text-white border-transparent scale-105`
