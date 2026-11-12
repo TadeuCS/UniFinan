@@ -86,6 +86,7 @@ interface AppContextType extends AppState {
   payCreditCardInvoice: (cardId: string, accountId: string, amount: number, date: string) => void;
   addCategory: (category: Omit<Category, 'id'>) => void;
   updateCategory: (category: Category) => void;
+  deleteCategory: (categoryId: string) => void;
   updateAccount: (account: Account) => void;
   setSuggestedReward: (reward: string) => void;
   refreshData: () => void;
@@ -682,6 +683,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       if (!IS_DEMO_MODE) databaseService.createCategory(newCat);
   };
 
+  /** Remove a categoria; a UI so oferece quando nenhum lancamento a usa. */
+  const deleteCategory = (id: string) => {
+      update(p => ({ ...p, categories: p.categories.filter(cat => cat.id !== id) }));
+      if (!IS_DEMO_MODE) databaseService.deleteCategory(id);
+  };
+
   const generateInviteLink = () => "https://unifinan.app/invite";
   const shareApp = () => "https://unifinan.app";
   const refreshData = () => {};
@@ -711,7 +718,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         ...state, user, creditCards, gamification, isAuthLoading, isDemoMode: IS_DEMO_MODE, login, logout, generateInviteLink, shareApp,
         addTransaction, updateTransaction, deleteTransaction, addTransfer, addGoalContribution, toggleTransactionStatus,
         addGoal, addAccount, removeAccount, addCreditCard, updateCreditCard, payCreditCardInvoice,
-        addCategory, updateCategory, updateAccount, setSuggestedReward, refreshData,
+        addCategory, updateCategory, deleteCategory, updateAccount, setSuggestedReward, refreshData,
         toggleBalanceVisibility, setTheme, resolvedTheme, setLanguage, updateDashboardLayout, connectOpenFinance, markNotificationAsRead,
         addMember, updateMember, removeMember, refreshMemberInvite, generateMemberAccessCode, activateMember,
         toggleBiometrics, unlockApp, updateNotificationPreferences,

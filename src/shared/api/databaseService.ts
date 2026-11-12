@@ -255,5 +255,10 @@ export const databaseService = {
           budget_limit: c.budgetLimit ?? null
       }).eq('id', c.id);
       if (error) console.error("DB Update Category Error", error);
+  },
+
+  async deleteCategory(id: string) {
+      const { error } = await supabase.from('categories').delete().eq('id', id);
+      if (error) console.error("DB Delete Category Error", error);
   }
 };
