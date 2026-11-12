@@ -23,7 +23,7 @@ export const parseLocalDate = (s: string): Date => {
 /** Valor a gravar em `Transaction.date` a partir de um AAAA-MM-DD local (ISO UTC do meio-dia local). */
 export const localDateToStorageISO = (s: string): string => parseLocalDate(s).toISOString();
 
-const LEGACY_UTC_MIDNIGHT = /^(\d{4}-\d{2}-\d{2})T00:00:00(\.000)?Z$/;
+const LEGACY_UTC_MIDNIGHT = /^(\d{4}-\d{2}-\d{2})T00:00:00(\.0+)?(Z|\+00:00)$/;
 
 /**
  * Dia (AAAA-MM-DD) que o usuario pretendia para uma data gravada.
