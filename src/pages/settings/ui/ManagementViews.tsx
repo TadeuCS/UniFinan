@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '@app/providers/AppProvider';
-import { Icon, Button, Modal, Switch } from '@shared/ui';
+import { Icon, IconButton, Button, Modal, Switch } from '@shared/ui';
 import { BANK_PROVIDERS } from '@shared/config';
 import { Category, TransactionType, User, DashboardCardType, AppLanguage } from '@shared/types';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from 'recharts';
@@ -38,9 +38,7 @@ const PageHeader: React.FC<{ title: string; action?: React.ReactNode; backToHome
     return (
         <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-3">
-                <button onClick={handleBack} className="p-2 -ml-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 transition-colors">
-                    <Icon name="arrow_back" size={24} />
-                </button>
+                <IconButton icon="arrow_back" label="Voltar" variant="ghost" onClick={handleBack} className="-ml-2" />
                 <h2 className="text-xl font-bold text-slate-800 dark:text-white">{title}</h2>
             </div>
             {action}

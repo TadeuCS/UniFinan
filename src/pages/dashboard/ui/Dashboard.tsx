@@ -1,13 +1,12 @@
 
 import React, { useState } from 'react';
 import { useApp } from '@app/providers/AppProvider';
-import { Icon, DateNavigator } from '@shared/ui';
+import { Icon, DateNavigator, EmptyState } from '@shared/ui';
 import { useFinancialStats } from '@shared/hooks';
 import { BalanceCard } from '@widgets/balance-card/ui/BalanceCard';
 import { QuickActions } from '@widgets/quick-actions/ui/QuickActions';
-import { Button } from '@shared/ui';
-import { Modal } from '@shared/ui';
-import { useTranslation } from 'react-i18next';
+import { Button, Modal, IconButton } from '@shared/ui';
+import { ALL_DASHBOARD_CARDS, DEFAULT_DASHBOARD_LAYOUT } from '@shared/config/constants';
 import { DashboardCardType } from '@shared/types';
 import { 
     AccountsWidget, 
@@ -19,51 +18,42 @@ import {
 
 export const Dashboard: React.FC = () => {
   const { accounts, creditCards, gamification, settings, updateDashboardLayout } = useApp();
-  const { t } = useTranslation();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showProvisioned, setShowProvisioned] = useState(true);
 
   // Customization State
   const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
-  const [draggedItemIndex, setDraggedItemIndex] = useState<number | null>(null);
 
   // Hook handles all math logic
   const { monthStats, pieData, budgetsData, isCurrentMonth } = useFinancialStats(selectedDate, showProvisioned);
 
   // Layout Config
-  const layout = settings.dashboardLayout || ['BALANCE', 'ACCOUNTS', 'CREDIT_CARDS', 'BUDGETS', 'EXPENSES_CHART', 'GAMIFICATION'];
+  const layout = (settings.dashboardLayout || DEFAULT_DASHBOARD_LAYOUT).filter(c => ALL_DASHBOARD_CARDS.includes(c));
 
   const CARD_NAMES: Record<DashboardCardType, string> = {
-      BALANCE: t('common.balance'),
-      ACCOUNTS: t('sidebar.accounts'),
-      CREDIT_CARDS: t('sidebar.cards'),
-      BUDGETS: t('sidebar.budgets'),
-      EXPENSES_CHART: t('sidebar.extract'),
-      GAMIFICATION: t('sidebar.gamification')
+      BALANCE: 'Saldo e ações rápidas',
+      ACCOUNTS: 'Contas',
+      CREDIT_CARDS: 'Cartões',
+      BUDGETS: 'Orçamentos',
+      EXPENSES_CHART: 'Despesas por categoria',
+      GAMIFICATION: 'Nível e conquistas'
   };
 
-  // --- Layout Reordering Logic ---
+  // --- Organizar: mostrar/ocultar e reordenar (setas acessiveis) ---
   const moveItem = (index: number, direction: 'UP' | 'DOWN') => {
+      const target = direction === 'UP' ? index - 1 : index + 1;
+      if (target < 0 || target >= layout.length) return;
       const newLayout = [...layout];
-      if (direction === 'UP' && index > 0) {
-          [newLayout[index], newLayout[index - 1]] = [newLayout[index - 1], newLayout[index]];
-      } else if (direction === 'DOWN' && index < newLayout.length - 1) {
-          [newLayout[index], newLayout[index + 1]] = [newLayout[index + 1], newLayout[index]];
-      }
+      [newLayout[index], newLayout[target]] = [newLayout[target], newLayout[index]];
       updateDashboardLayout(newLayout);
   };
 
-  const handleDragStart = (index: number) => setDraggedItemIndex(index);
-  const handleDragOver = (e: React.DragEvent) => e.preventDefault();
-  
-  const handleDrop = (dropIndex: number) => {
-      if (draggedItemIndex === null || draggedItemIndex === dropIndex) return;
-      const newLayout = [...layout];
-      const item = newLayout.splice(draggedItemIndex, 1)[0];
-      newLayout.splice(dropIndex, 0, item);
-      updateDashboardLayout(newLayout);
-      setDraggedItemIndex(null);
+  const toggleCard = (card: DashboardCardType) => {
+      if (layout.includes(card)) updateDashboardLayout(layout.filter(c => c !== card));
+      else updateDashboardLayout([...layout, card]);
   };
+
+  const hiddenCards = ALL_DASHBOARD_CARDS.filter(c => !layout.includes(c));
 
   const dateNavigator = (
     <div className="flex items-center gap-2 mb-6">
@@ -71,8 +61,8 @@ export const Dashboard: React.FC = () => {
 
         <button 
             onClick={() => setIsCustomizeOpen(true)}
-            className="size-14 flex items-center justify-center bg-white dark:bg-slate-900 rounded-card border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-primary-700 hover:border-primary-200 transition-colors"
-            aria-label="Organizar dashboard"
+            className="size-12 shrink-0 flex items-center justify-center bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+            aria-label="Organizar início"
         >
             <Icon name="tune" size={24} />
         </button>
@@ -84,10 +74,7 @@ export const Dashboard: React.FC = () => {
       BALANCE: (
         <div className="h-full flex flex-col gap-4">
             <BalanceCard 
-                stats={{
-                    ...monthStats,
-                    totalExpense: monthStats.totalExpense
-                }} 
+                stats={monthStats} 
                 showProvisioned={showProvisioned} 
                 onToggleProvisioned={() => setShowProvisioned(!showProvisioned)} 
                 isCurrentMonth={isCurrentMonth} 
@@ -116,7 +103,7 @@ export const Dashboard: React.FC = () => {
   };
 
   return (
-    <div className="pb-20 md:pb-0 animate-fade-in">
+    <div className="animate-fade-in">
       {dateNavigator}
       
       {/* Mobile: Vertical Stack | Desktop: Grid Layout */}
@@ -128,50 +115,31 @@ export const Dashboard: React.FC = () => {
           ))}
       </div>
 
-      {/* Customization Modal */}
-      <Modal isOpen={isCustomizeOpen} onClose={() => setIsCustomizeOpen(false)} title="Organizar Dashboard">
-         <div className="space-y-2">
-             <p className="text-xs text-slate-800 mb-4 px-1">
-                Arraste os itens para reordenar a tela inicial.
-             </p>
-             <div className="space-y-2">
-                {layout.map((card, index) => (
-                    <div 
-                        key={card} 
-                        draggable
-                        onDragStart={() => handleDragStart(index)}
-                        onDragOver={handleDragOver}
-                        onDrop={() => handleDrop(index)}
-                        className={`flex items-center justify-between p-3 bg-white dark:bg-slate-700 rounded-xl border border-slate-200 dark:border-slate-600 cursor-move transition-all ${
-                            draggedItemIndex === index ? 'opacity-50 border-dashed border-primary-500' : 'hover:border-primary-300 dark:hover:border-slate-500'
-                        }`}
-                    >
-                        <div className="flex items-center gap-3">
-                            <Icon name="drag_indicator" className="text-slate-300 dark:text-slate-400 cursor-grab active:cursor-grabbing" size={20} />
-                            <span className="font-bold text-sm text-slate-700 dark:text-white">{CARD_NAMES[card as DashboardCardType]}</span>
-                        </div>
-                        <div className="flex gap-1">
-                            <button 
-                                onClick={() => moveItem(index, 'UP')} 
-                                disabled={index === 0}
-                                className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-30 text-slate-800 dark:text-slate-200 transition-colors"
-                                aria-label="Mover para cima"
-                            >
-                                <Icon name="keyboard_arrow_up" size={20} />
-                            </button>
-                            <button 
-                                onClick={() => moveItem(index, 'DOWN')} 
-                                disabled={index === layout.length - 1}
-                                className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-30 text-slate-800 dark:text-slate-200 transition-colors"
-                                aria-label="Mover para baixo"
-                            >
-                                <Icon name="keyboard_arrow_down" size={20} />
-                            </button>
-                        </div>
-                    </div>
-                ))}
-             </div>
-             <Button className="mt-4" fullWidth onClick={() => setIsCustomizeOpen(false)}>Concluir</Button>
+      {layout.length === 0 && (
+          <EmptyState icon="dashboard_customize" title="Nenhum card visível" description="Escolha o que mostrar na tela inicial." action={<Button onClick={() => setIsCustomizeOpen(true)}>Organizar início</Button>} />
+      )}
+
+      <Modal isOpen={isCustomizeOpen} onClose={() => setIsCustomizeOpen(false)} title="Organizar início">
+         <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">Escolha o que aparece e use as setas para mudar a ordem.</p>
+         <ul className="space-y-2">
+            {layout.map((card, index) => (
+                <li key={card} className="flex items-center gap-2 p-2 pl-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <span className="flex-1 text-sm font-medium">{CARD_NAMES[card]}</span>
+                    <IconButton icon="keyboard_arrow_up" variant="ghost" label={`Mover ${CARD_NAMES[card]} para cima`} onClick={() => moveItem(index, 'UP')} disabled={index === 0} />
+                    <IconButton icon="keyboard_arrow_down" variant="ghost" label={`Mover ${CARD_NAMES[card]} para baixo`} onClick={() => moveItem(index, 'DOWN')} disabled={index === layout.length - 1} />
+                    <IconButton icon="visibility" variant="ghost" label={`Ocultar ${CARD_NAMES[card]}`} onClick={() => toggleCard(card)} />
+                </li>
+            ))}
+            {hiddenCards.map(card => (
+                <li key={card} className="flex items-center gap-2 p-2 pl-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">
+                    <span className="flex-1 text-sm text-slate-600 dark:text-slate-400">{CARD_NAMES[card]} (oculto)</span>
+                    <IconButton icon="visibility_off" variant="ghost" label={`Mostrar ${CARD_NAMES[card]}`} onClick={() => toggleCard(card)} />
+                </li>
+            ))}
+         </ul>
+         <div className="flex gap-2 mt-4">
+            <Button variant="secondary" fullWidth onClick={() => updateDashboardLayout([...DEFAULT_DASHBOARD_LAYOUT])}>Restaurar padrão</Button>
+            <Button fullWidth onClick={() => setIsCustomizeOpen(false)}>Concluir</Button>
          </div>
       </Modal>
     </div>
