@@ -49,7 +49,6 @@ export const AccountForm: React.FC = () => {
       setType(acc.type);
       setBankProvider(acc.bankProvider);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   useEffect(() => {

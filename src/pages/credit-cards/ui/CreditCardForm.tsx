@@ -66,7 +66,6 @@ export const CreditCardForm: React.FC = () => {
     setDueDay(card.dueDay.toString());
     setColor(card.color);
     setLinkedAccountId(card.linkedAccountId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   useEffect(() => {
