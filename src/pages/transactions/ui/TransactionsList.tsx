@@ -1,230 +1,304 @@
-
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '@app/providers/AppProvider';
-import { Icon } from '@shared/ui';
-import { Modal } from '@shared/ui';
-import { Button } from '@shared/ui';
-import { SkeletonTransactionList } from '@shared/ui';
+import { Badge, Button, DateNavigator, EmptyState, Icon, Input, Modal, Select, SkeletonTransactionList } from '@shared/ui';
+import { useMoney } from '@shared/hooks';
+import { dayOf, parseLocalDate, toLocalISODate } from '@shared/lib/date';
+import { isInvoiceBill, isInvoiceSettlement } from '@shared/lib/finance';
 import { useTranslation } from 'react-i18next';
+import type { Transaction } from '@shared/types';
+
+type KindFilter = 'ALL' | 'INCOME' | 'EXPENSE' | 'PENDING';
+
+const KIND_LABEL: Record<KindFilter, string> = { ALL: 'Todas', INCOME: 'Entradas', EXPENSE: 'Saídas', PENDING: 'Pendentes' };
+
+const dayLabel = (key: string): string => {
+    const today = toLocalISODate();
+    const d = parseLocalDate(key);
+    const y = new Date();
+    y.setDate(y.getDate() - 1);
+    const short = d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '');
+    if (key === today) return `Hoje, ${short}`;
+    if (key === toLocalISODate(y)) return `Ontem, ${short}`;
+    const wd = d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+    return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${short}`;
+};
 
 export const TransactionsList: React.FC = () => {
-    const { transactions, categories, accounts, isTransactionsLoading } = useApp();
+    const { transactions, categories, accounts, creditCards, isTransactionsLoading } = useApp();
+    const { money } = useMoney();
     const navigate = useNavigate();
-    const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
     const { t } = useTranslation();
+    const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
-    // Search State
     const [searchQuery, setSearchQuery] = useState('');
+    const [kind, setKind] = useState<KindFilter>('ALL');
+    const [month, setMonth] = useState<Date | null>(new Date());
 
-    // Filter States
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
-    const [descriptionFilter, setDescriptionFilter] = useState(''); // Kept for modal, but search bar overrides visual list
+    const [descriptionFilter, setDescriptionFilter] = useState('');
     const [statusFilter, setStatusFilter] = useState<'ALL' | 'COMPLETED' | 'PENDING'>('ALL');
     const [categoryFilter, setCategoryFilter] = useState('');
     const [accountFilter, setAccountFilter] = useState('');
     const [minAmount, setMinAmount] = useState('');
     const [maxAmount, setMaxAmount] = useState('');
 
-    const activeFiltersCount = [
-        startDate, endDate, descriptionFilter, 
-        statusFilter !== 'ALL', categoryFilter, accountFilter, minAmount, maxAmount
-    ].filter(Boolean).length;
+    const catName = (id: string) => categories.find(c => c.id === id)?.name || '';
+    const accName = (id: string) => accounts.find(a => a.id === id)?.name || '';
 
-    const filteredTransactions = useMemo(() => {
-        return transactions.filter(t => {
-            // 0. Quick Search (Bar)
-            if (searchQuery) {
-                const query = searchQuery.toLowerCase();
-                const matchesDesc = t.description.toLowerCase().includes(query);
-                const matchesAmount = t.amount.toString().includes(query); // Simple loose match for amounts
-                
-                if (!matchesDesc && !matchesAmount) return false;
-            }
-
-            // 1. Description (Modal Filter)
-            if (descriptionFilter && !t.description.toLowerCase().includes(descriptionFilter.toLowerCase())) return false;
-            
-            // 2. Date Range
-            if (startDate && new Date(t.date) < new Date(startDate)) return false;
-            if (endDate && new Date(t.date) > new Date(endDate)) return false;
-
-            // 3. Status (Conciliado)
-            if (statusFilter === 'COMPLETED' && t.status !== 'COMPLETED') return false;
-            if (statusFilter === 'PENDING' && t.status !== 'PENDING') return false;
-
-            // 4. Category
-            if (categoryFilter && t.categoryId !== categoryFilter) return false;
-
-            // 5. Account
-            if (accountFilter && t.accountId !== accountFilter) return false;
-
-            // 6. Value Range
-            if (minAmount && t.amount < parseFloat(minAmount)) return false;
-            if (maxAmount && t.amount > parseFloat(maxAmount)) return false;
-
-            return true;
-        }).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    }, [transactions, searchQuery, startDate, endDate, descriptionFilter, statusFilter, categoryFilter, accountFilter, minAmount, maxAmount]);
+    // Chips de filtro ativo: um por filtro do modal, na mesma regra do contador.
+    const activeChips = useMemo(() => {
+        const chips: { key: string; label: string; clear: () => void }[] = [];
+        const fmt = (d: string) => d.split('-').reverse().join('/');
+        if (startDate) chips.push({ key: 'start', label: `De ${fmt(startDate)}`, clear: () => setStartDate('') });
+        if (endDate) chips.push({ key: 'end', label: `Até ${fmt(endDate)}`, clear: () => setEndDate('') });
+        if (descriptionFilter) chips.push({ key: 'desc', label: `Descrição: ${descriptionFilter}`, clear: () => setDescriptionFilter('') });
+        if (statusFilter !== 'ALL') chips.push({ key: 'status', label: statusFilter === 'COMPLETED' ? 'Conciliado' : 'Pendente', clear: () => setStatusFilter('ALL') });
+        if (categoryFilter) chips.push({ key: 'cat', label: catName(categoryFilter) || 'Categoria', clear: () => setCategoryFilter('') });
+        if (accountFilter) chips.push({ key: 'acc', label: accName(accountFilter) || 'Conta', clear: () => setAccountFilter('') });
+        if (minAmount) chips.push({ key: 'min', label: `Mín. ${minAmount}`, clear: () => setMinAmount('') });
+        if (maxAmount) chips.push({ key: 'max', label: `Máx. ${maxAmount}`, clear: () => setMaxAmount('') });
+        return chips;
+    }, [startDate, endDate, descriptionFilter, statusFilter, categoryFilter, accountFilter, minAmount, maxAmount, categories, accounts]);
+    const activeFiltersCount = activeChips.length;
 
     const clearFilters = () => {
-        setStartDate('');
-        setEndDate('');
-        setDescriptionFilter('');
-        setStatusFilter('ALL');
-        setCategoryFilter('');
-        setAccountFilter('');
-        setMinAmount('');
-        setMaxAmount('');
-        setIsFilterModalOpen(false);
+        setStartDate(''); setEndDate(''); setDescriptionFilter(''); setStatusFilter('ALL');
+        setCategoryFilter(''); setAccountFilter(''); setMinAmount(''); setMaxAmount('');
+    };
+
+    const monthKey = month ? toLocalISODate(month).slice(0, 7) : '';
+
+    // Base: tudo que passa nos filtros, exceto o seletor Todas/Entradas/Saídas/Pendentes (para os contadores dos chips)
+    const baseFiltered = useMemo(() => {
+        const query = searchQuery.trim().toLowerCase();
+        return transactions.filter(tx => {
+            const day = dayOf(tx.date);
+            if (monthKey && !startDate && !endDate && !day.startsWith(monthKey)) return false;
+            if (query && !tx.description.toLowerCase().includes(query) && !tx.amount.toString().includes(query)) return false;
+            if (descriptionFilter && !tx.description.toLowerCase().includes(descriptionFilter.toLowerCase())) return false;
+            if (startDate && day < startDate) return false;
+            if (endDate && day > endDate) return false;
+            if (statusFilter !== 'ALL' && tx.status !== statusFilter) return false;
+            if (categoryFilter && tx.categoryId !== categoryFilter) return false;
+            if (accountFilter && tx.accountId !== accountFilter && tx.toAccountId !== accountFilter) return false;
+            if (minAmount && tx.amount < parseFloat(minAmount)) return false;
+            if (maxAmount && tx.amount > parseFloat(maxAmount)) return false;
+            return true;
+        });
+    }, [transactions, searchQuery, monthKey, startDate, endDate, descriptionFilter, statusFilter, categoryFilter, accountFilter, minAmount, maxAmount]);
+
+    const pendingCount = baseFiltered.filter(tx => tx.status === 'PENDING').length;
+
+    const visible = useMemo(() => baseFiltered.filter(tx => {
+        if (kind === 'INCOME') return tx.type === 'INCOME';
+        if (kind === 'EXPENSE') return tx.type === 'EXPENSE';
+        if (kind === 'PENDING') return tx.status === 'PENDING';
+        return true;
+    }).sort((a, b) => dayOf(b.date).localeCompare(dayOf(a.date)) || new Date(b.date).getTime() - new Date(a.date).getTime()),
+    [baseFiltered, kind]);
+
+    // Totais: só movimentos efetivados; faturas/pagamentos (memo) e transferências ficam fora.
+    const counts = (tx: Transaction) => tx.status === 'COMPLETED' && tx.type !== 'TRANSFER' && !isInvoiceSettlement(tx);
+    const totals = useMemo(() => {
+        let income = 0, expense = 0;
+        visible.forEach(tx => { if (counts(tx)) { if (tx.type === 'INCOME') income += tx.amount; else expense += tx.amount; } });
+        return { income, expense };
+    }, [visible]);
+
+    const groups = useMemo(() => {
+        const map = new Map<string, Transaction[]>();
+        visible.forEach(tx => {
+            const k = dayOf(tx.date);
+            map.set(k, [...(map.get(k) || []), tx]);
+        });
+        return Array.from(map.entries());
+    }, [visible]);
+
+    const hasAny = transactions.length > 0;
+    const hasRange = !!startDate || !!endDate; // período De/Até substitui o seletor de mês
+    const hasRefinement = activeFiltersCount > 0 || searchQuery !== '' || kind !== 'ALL';
+
+    const metaOf = (tx: Transaction): string => {
+        if (tx.type === 'TRANSFER') return `${accName(tx.accountId) || 'Conta'} → ${accName(tx.toAccountId || '') || 'Conta'}`;
+        const card = tx.creditCardId ? creditCards.find(c => c.id === tx.creditCardId) : undefined;
+        const origin = card ? `Cartão ${card.name}` : accName(tx.accountId);
+        const cat = isInvoiceBill(tx) ? 'Fatura' : tx.categoryId === 'pay' ? 'Pagamento de fatura' : catName(tx.categoryId);
+        return [origin, cat].filter(Boolean).join(' · ');
     };
 
     return (
-        <div className="pb-20 animate-fade-in">
-            <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-bold text-slate-800 dark:text-white">{t('transactions.title')}</h2>
-                <button 
+        <div className="pb-20 animate-fade-in max-w-3xl mx-auto">
+            <div className="flex items-center justify-between mb-3">
+                <h1 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">{t('transactions.title')}</h1>
+                <button
+                    type="button"
                     onClick={() => setIsFilterModalOpen(true)}
-                    className={`p-2 rounded-xl transition-all flex items-center gap-2 ${activeFiltersCount > 0 ? 'bg-primary-100 text-primary-700 font-bold' : 'bg-white dark:bg-slate-800 text-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm'}`}
-                    aria-label="Filtrar transações"
+                    className={`min-h-11 min-w-11 px-3 rounded-xl flex items-center justify-center gap-2 border text-sm font-semibold ${activeFiltersCount > 0 ? 'bg-primary-100 border-primary-700 text-primary-800 dark:bg-primary-500/15 dark:border-primary-400 dark:text-primary-400' : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300'}`}
+                    aria-label={activeFiltersCount > 0 ? `Filtrar transações, ${activeFiltersCount} filtros ativos` : 'Filtrar transações'}
                 >
                     <Icon name="filter_list" size={20} />
                     {activeFiltersCount > 0 && <span className="text-xs">{activeFiltersCount}</span>}
                 </button>
             </div>
 
-            {/* Search Bar */}
-            <div className="relative mb-4">
-                <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
-                <input 
-                    type="text" 
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={t('common.search')}
-                    className="w-full bg-slate-100 dark:bg-slate-800 border-none rounded-xl py-3 pl-10 pr-4 text-slate-700 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-green-500 outline-none"
-                />
-            </div>
-
-            {/* Active Filters Summary */}
-            {activeFiltersCount > 0 && (
-                <div className="mb-4 flex flex-wrap gap-2">
-                    <span className="text-xs font-bold text-slate-400 uppercase self-center mr-1">{t('transactions.filters')}:</span>
-                    {startDate && <span className="text-[10px] bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-600">{t('transactions.date')}</span>}
-                    {statusFilter !== 'ALL' && <span className="text-[10px] bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-600">{statusFilter === 'COMPLETED' ? t('transactions.completed') : t('transactions.pending')}</span>}
-                    <button onClick={clearFilters} className="text-[10px] text-red-500 font-bold underline ml-auto">{t('common.clear')}</button>
-                </div>
-            )}
-
-            <div className="space-y-4">
-                {isTransactionsLoading ? (
-                    <SkeletonTransactionList count={5} />
-                ) : filteredTransactions.length > 0 ? (
-                    filteredTransactions.map((transaction, index) => {
-                        const isPending = transaction.status === 'PENDING';
-                        const isCredit = !!transaction.creditCardId;
-                        return (
-                        <div 
-                            key={transaction.id} 
-                            onClick={() => navigate(`/edit-transaction/${transaction.id}`)}
-                            className={`p-4 rounded-2xl flex justify-between items-center border shadow-sm cursor-pointer transition-all active:scale-98 animate-slide-in-up ${
-                            isPending ? 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 opacity-80' : 'bg-white dark:bg-slate-800 border-slate-50 dark:border-slate-700'
-                            }`}
-                            style={{ animationDelay: `${index * 50}ms` }}
-                        >
-                            <div className="flex items-center gap-3">
-                                <div className={`w-2 h-10 rounded-full ${
-                                    isPending ? 'bg-slate-300 dark:bg-slate-600' : (transaction.type === 'INCOME' ? 'bg-emerald-500' : (isCredit ? 'bg-indigo-500' : 'bg-red-500'))
-                                }`} />
-                                <div className="flex flex-col">
-                                    <span className={`font-medium ${isPending ? 'text-slate-800 dark:text-slate-200' : 'text-slate-800 dark:text-white'}`}>{transaction.description}</span>
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-xs text-slate-400">{new Date(transaction.date).toLocaleDateString()}</span>
-                                        {isPending && <span className="text-[10px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 px-1.5 rounded">{t('transactions.pending')}</span>}
-                                        {isCredit && <span className="text-[10px] font-bold bg-indigo-100 dark:bg-indigo-900/30 text-indigo-900 dark:text-indigo-200 px-1.5 rounded">Crédito</span>}
-                                    </div>
-                                </div>
-                            </div>
-                            <span className={`font-bold ${isPending ? 'text-slate-800 dark:text-slate-200' : (transaction.type === 'INCOME' ? 'text-emerald-900 dark:text-emerald-200' : 'text-red-900 dark:text-red-200')}`}>
-                                {transaction.type === 'INCOME' ? '+' : '-'} R$ {transaction.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                            </span>
-                        </div>
-                        );
-                    })
+            <div className="flex items-center justify-between mb-3 min-h-11">
+                {hasRange ? (
+                    <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Período personalizado (De/Até)</p>
+                ) : month ? (
+                    <>
+                        <DateNavigator date={month} onChange={setMonth} format="month-year" variant="minimal" />
+                        <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary-700 dark:text-primary-400" onClick={() => setMonth(null)}>Ver tudo</button>
+                    </>
                 ) : (
-                    <div className="text-center py-12 text-slate-400 dark:text-slate-400">
-                        <Icon name="search_off" size={48} className="mx-auto mb-2 opacity-50" />
-                        <p>{t('transactions.noTransactions')}</p>
-                        {searchQuery && <p className="text-xs mt-1">Busca: "{searchQuery}"</p>}
-                    </div>
+                    <>
+                        <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Todo o período</p>
+                        <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary-700 dark:text-primary-400" onClick={() => setMonth(new Date())}>Ver por mês</button>
+                    </>
                 )}
             </div>
 
-            {/* FILTER MODAL */}
+            <div className="relative mb-3">
+                <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 dark:text-slate-400 pointer-events-none" size={20} />
+                <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Buscar transações"
+                    aria-label="Buscar transações"
+                    className="w-full min-h-12 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl pl-10 pr-4 text-base text-slate-900 dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                />
+            </div>
+
+            <div className="flex gap-2 overflow-x-auto no-scrollbar mb-3" role="group" aria-label="Tipo de transação">
+                {(Object.keys(KIND_LABEL) as KindFilter[]).map(k => (
+                    <button
+                        key={k}
+                        type="button"
+                        aria-pressed={kind === k}
+                        onClick={() => setKind(k)}
+                        className={`min-h-11 px-4 rounded-full text-sm font-medium whitespace-nowrap border ${kind === k ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900 dark:border-slate-100' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'}`}
+                    >
+                        {KIND_LABEL[k]}{k === 'PENDING' && pendingCount > 0 ? ` ${pendingCount}` : ''}
+                    </button>
+                ))}
+            </div>
+
+            {activeChips.length > 0 && (
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                    {activeChips.map(c => (
+                        <button key={c.key} type="button" onClick={c.clear} aria-label={`Remover filtro ${c.label}`}
+                            className="min-h-11 inline-flex items-center gap-1 pl-3 pr-2 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                            {c.label} <Icon name="close" size={14} />
+                        </button>
+                    ))}
+                    <button type="button" onClick={clearFilters} className="min-h-11 px-2 text-xs font-semibold text-danger-700 dark:text-danger-400 underline ml-auto">{t('common.clear')}</button>
+                </div>
+            )}
+
+            {!isTransactionsLoading && hasAny && (
+                <div className="grid grid-cols-2 gap-3 mb-4">
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
+                        <p className="text-xs text-slate-600 dark:text-slate-400">{hasRange ? 'Entradas no período' : month ? 'Entradas no mês' : 'Entradas'}</p>
+                        <p className="text-base font-semibold text-primary-700 dark:text-primary-400 tabular-nums">{money(totals.income)}</p>
+                    </div>
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
+                        <p className="text-xs text-slate-600 dark:text-slate-400">{hasRange ? 'Saídas no período' : month ? 'Saídas no mês' : 'Saídas'}</p>
+                        <p className="text-base font-semibold text-slate-900 dark:text-slate-100 tabular-nums">{money(totals.expense)}</p>
+                    </div>
+                </div>
+            )}
+
+            {isTransactionsLoading ? (
+                <SkeletonTransactionList count={5} />
+            ) : groups.length > 0 ? (
+                <div className="space-y-5">
+                    {groups.map(([day, txs]) => {
+                        const dayNet = txs.filter(counts).reduce((s, tx) => s + (tx.type === 'INCOME' ? tx.amount : -tx.amount), 0);
+                        return (
+                            <section key={day} aria-label={dayLabel(day)}>
+                                <div className="flex items-center justify-between mb-2 px-1">
+                                    <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{dayLabel(day)}</h2>
+                                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300 tabular-nums">{money(dayNet, { signed: true })}</span>
+                                </div>
+                                <ul className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
+                                    {txs.map(tx => {
+                                        const isPending = tx.status === 'PENDING';
+                                        const isIncome = tx.type === 'INCOME';
+                                        const isTransfer = tx.type === 'TRANSFER';
+                                        const cat = categories.find(c => c.id === tx.categoryId);
+                                        const icon = isTransfer ? 'swap_horiz' : isInvoiceBill(tx) ? 'receipt_long' : tx.categoryId === 'pay' ? 'credit_score' : cat?.icon || 'payments';
+                                        return (
+                                            <li key={tx.id}>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => navigate(`/edit-transaction/${tx.id}`)}
+                                                    className="w-full min-h-16 px-3 py-2 flex items-center gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500"
+                                                >
+                                                    <span className={`size-10 rounded-xl flex items-center justify-center shrink-0 ${isIncome ? 'bg-primary-100 text-primary-800 dark:bg-primary-500/15 dark:text-primary-400' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
+                                                        <Icon name={icon} size={20} />
+                                                    </span>
+                                                    <span className="flex-1 min-w-0">
+                                                        <span className="flex items-center gap-2">
+                                                            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{tx.description}</span>
+                                                            {isPending && <Badge variant="warning">Pendente</Badge>}
+                                                        </span>
+                                                        <span className="block text-xs text-slate-600 dark:text-slate-400 truncate">{metaOf(tx)}</span>
+                                                    </span>
+                                                    <span className={`text-sm font-semibold tabular-nums shrink-0 ${isIncome ? 'text-primary-700 dark:text-primary-400' : 'text-slate-900 dark:text-slate-100'}`}>
+                                                        {isTransfer ? money(tx.amount) : `${isIncome ? '+' : '−'} ${money(tx.amount)}`}
+                                                    </span>
+                                                </button>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </section>
+                        );
+                    })}
+                </div>
+            ) : !hasAny ? (
+                <EmptyState
+                    icon="receipt_long"
+                    title="Nenhuma transação ainda"
+                    description="Lance sua primeira receita ou despesa para ver o extrato."
+                    action={<Button onClick={() => navigate('/new-transaction')}>Nova transação</Button>}
+                />
+            ) : (
+                <EmptyState
+                    icon="search_off"
+                    title="Nenhuma transação encontrada"
+                    description={searchQuery ? `Nada para "${searchQuery}" com os filtros atuais.` : month ? 'Nada neste período. Navegue pelos meses ou veja tudo.' : 'Nada com os filtros atuais.'}
+                    action={hasRefinement ? <Button variant="secondary" onClick={() => { clearFilters(); setSearchQuery(''); setKind('ALL'); }}>Limpar filtros</Button> : <Button variant="secondary" onClick={() => setMonth(null)}>Ver tudo</Button>}
+                />
+            )}
+
             <Modal isOpen={isFilterModalOpen} onClose={() => setIsFilterModalOpen(false)} title={t('transactions.filters')}>
                 <div className="space-y-4">
-                    {/* Periodo */}
                     <div className="grid grid-cols-2 gap-3">
-                        <div>
-                            <label className="block text-xs font-bold text-slate-800 uppercase mb-1">De</label>
-                            <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white" />
-                        </div>
-                        <div>
-                            <label className="block text-xs font-bold text-slate-800 uppercase mb-1">Até</label>
-                            <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white" />
-                        </div>
+                        <Input label="De" type="date" fullWidth value={startDate} onChange={e => setStartDate(e.target.value)} />
+                        <Input label="Até" type="date" fullWidth value={endDate} onChange={e => setEndDate(e.target.value)} />
                     </div>
-
-                    {/* Descrição */}
-                    <div>
-                        <label className="block text-xs font-bold text-slate-800 uppercase mb-1">{t('transactions.description')}</label>
-                        <input type="text" value={descriptionFilter} onChange={e => setDescriptionFilter(e.target.value)} placeholder={t('common.search')} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500" />
-                    </div>
-
-                    {/* Status & Categoria */}
+                    <Input label={t('transactions.description')} type="text" fullWidth value={descriptionFilter} onChange={e => setDescriptionFilter(e.target.value)} />
                     <div className="grid grid-cols-2 gap-3">
-                        <div>
-                            <label className="block text-xs font-bold text-slate-800 uppercase mb-1">{t('transactions.status')}</label>
-                            <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as any)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white">
-                                <option value="ALL">Todos</option>
-                                <option value="COMPLETED">{t('transactions.completed')}</option>
-                                <option value="PENDING">{t('transactions.pending')}</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label className="block text-xs font-bold text-slate-800 uppercase mb-1">{t('transactions.category')}</label>
-                            <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white">
-                                <option value="">Todas</option>
-                                {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                            </select>
-                        </div>
+                        <Select label={t('transactions.status')} fullWidth value={statusFilter} onChange={e => setStatusFilter(e.target.value as 'ALL' | 'COMPLETED' | 'PENDING')}
+                            options={[{ value: 'ALL', label: 'Todos' }, { value: 'COMPLETED', label: 'Conciliado' }, { value: 'PENDING', label: 'Pendente' }]} />
+                        <Select label={t('transactions.category')} fullWidth value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}
+                            options={[{ value: '', label: 'Todas' }, ...categories.map(c => ({ value: c.id, label: c.name }))]} />
                     </div>
-
-                    {/* Conta */}
-                    <div>
-                        <label className="block text-xs font-bold text-slate-800 uppercase mb-1">{t('transactions.account')}</label>
-                        <select value={accountFilter} onChange={e => setAccountFilter(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white">
-                            <option value="">Todas as Contas</option>
-                            {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-                        </select>
+                    <Select label={t('transactions.account')} fullWidth value={accountFilter} onChange={e => setAccountFilter(e.target.value)}
+                        options={[{ value: '', label: 'Todas as contas' }, ...accounts.map(a => ({ value: a.id, label: a.name }))]} />
+                    <div className="grid grid-cols-2 gap-3">
+                        <Input label="Valor mínimo" type="number" inputMode="decimal" fullWidth value={minAmount} onChange={e => setMinAmount(e.target.value)} />
+                        <Input label="Valor máximo" type="number" inputMode="decimal" fullWidth value={maxAmount} onChange={e => setMaxAmount(e.target.value)} />
                     </div>
-
-                    {/* Valor Range */}
-                    <div>
-                        <label className="block text-xs font-bold text-slate-800 uppercase mb-1">{t('transactions.valueRange')}</label>
-                        <div className="flex items-center gap-2">
-                            <input type="number" placeholder="Mín" value={minAmount} onChange={e => setMinAmount(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500" />
-                            <span className="text-slate-400">-</span>
-                            <input type="number" placeholder="Máx" value={maxAmount} onChange={e => setMaxAmount(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500" />
-                        </div>
-                    </div>
-
                     <div className="pt-2 flex gap-3">
-                        <Button variant="ghost" fullWidth onClick={clearFilters}>{t('common.clear')}</Button>
+                        <Button variant="ghost" fullWidth onClick={() => { clearFilters(); setIsFilterModalOpen(false); }}>{t('common.clear')}</Button>
                         <Button fullWidth onClick={() => setIsFilterModalOpen(false)}>{t('common.apply')}</Button>
                     </div>
                 </div>
             </Modal>
         </div>
-    )
-}
+    );
+};
