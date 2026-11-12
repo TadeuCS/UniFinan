@@ -6,9 +6,10 @@ import { supabase } from '@shared/lib/supabase';
 import { databaseService } from '@shared/api/databaseService';
 import { getCycleDates } from '@shared/utils/dateUtils';
 import { normalizeStoredDate } from '@shared/lib/date';
+import { normalizeTheme, resolveSavedTheme } from '@shared/lib/theme';
 import {
   computeInvoiceBills, deriveGamification, expandRecurrence, openInvoiceAmount,
-  replaceInBalances, settleInvoices, round2
+  replaceInBalances, settleInvoices, reopenInvoices, isInvoicePayment, goalDeltas, round2
 } from '@shared/lib/finance';
 import { useTranslation } from 'react-i18next';
 
@@ -40,13 +41,6 @@ const safeStorage = {
 
 // --- Migracao defensiva de dados salvos ---------------------------------------------------
 
-/** Aceita o formato antigo ('LIGHT'|'DARK') e o novo ('light'|'dark'|'system'). */
-const normalizeTheme = (raw: unknown, fallback: ThemeSetting): ThemeSetting => {
-  if (typeof raw !== 'string') return fallback;
-  const v = raw.toLowerCase();
-  return v === 'light' || v === 'dark' || v === 'system' ? v : fallback;
-};
-
 const normalizeTransactions = (txs: unknown): Transaction[] =>
   Array.isArray(txs) ? txs.map((t: Transaction) => ({ ...t, date: normalizeStoredDate(t.date) })) : [];
 
@@ -57,7 +51,7 @@ const mergeSettings = (saved: Partial<AppSettings> | undefined, language: AppLan
     ...INITIAL_STATE.settings,
     ...saved,
     language,
-    theme: normalizeTheme(saved?.theme ?? legacyTheme, INITIAL_STATE.settings.theme)
+    theme: resolveSavedTheme(saved?.theme, legacyTheme, INITIAL_STATE.settings.theme)
   };
 };
 
@@ -303,6 +297,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       });
   };
 
+  // Faturas alteradas por pagamento/estorno (exceto a transacao `exceptId`, ja gravada)
+  const persistBillDiff = (before: Transaction[], after: Transaction[], exceptId?: string) => {
+      if (IS_DEMO_MODE) return;
+      const old = new Map(before.map(t => [t.id, t]));
+      after.forEach(t => { if (t.id !== exceptId && old.get(t.id) && old.get(t.id) !== t) databaseService.updateTransaction(t); });
+  };
+
   // --- FECHAMENTO AUTOMATICO DE FATURA ---
   useEffect(() => {
       if (state.creditCards.length === 0) return;
@@ -502,14 +503,36 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const updateTransaction = (tx: Transaction) => {
       const prevState = stateRef.current;
       const old = prevState.transactions.find(t => t.id === tx.id) || null;
-      const next = update(prev => ({
-          ...prev,
-          transactions: prev.transactions.map(t => t.id === tx.id ? tx : t),
-          accounts: replaceInBalances(prev.accounts, old, tx)
-      }));
+
+      const goalDelta = goalDeltas(old, tx);
+
+      const next = update(prev => {
+          let stored = tx;
+          let txs = prev.transactions;
+          // Pagamento de fatura revertido reabre as faturas que ele baixou; ao efetivar de novo, baixa de novo
+          if (old && isInvoicePayment(old) && old.status === 'COMPLETED' && tx.status !== 'COMPLETED') {
+              txs = reopenInvoices(txs, old.settledBills);
+              stored = { ...tx, settledBills: undefined };
+          } else if (old && isInvoicePayment(old) && old.status !== 'COMPLETED' && tx.status === 'COMPLETED' && tx.invoiceCardId) {
+              const r = settleInvoices(txs, prev.creditCards, tx.invoiceCardId, tx.amount);
+              txs = r.transactions;
+              stored = { ...tx, settledBills: r.settled };
+          }
+          return {
+              ...prev,
+              transactions: txs.map(t => t.id === tx.id ? stored : t),
+              accounts: replaceInBalances(prev.accounts, old, stored),
+              goals: prev.goals.map(g => {
+                  const d = goalDelta.get(g.id);
+                  return d ? { ...g, currentAmount: Math.max(0, round2(g.currentAmount + d)) } : g;
+              })
+          };
+      });
       if (!IS_DEMO_MODE) {
           databaseService.updateTransaction(tx);
           persistAccountDiff(prevState.accounts, next.accounts);
+          persistBillDiff(prevState.transactions, next.transactions, tx.id);
+          next.goals.forEach((g, i) => { if (g !== prevState.goals[i]) databaseService.updateGoal(g); });
       }
   };
 
@@ -528,12 +551,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
       const next = update(prev => ({
           ...prev,
-          transactions: prev.transactions.filter(t => !removedIds.has(t.id)),
+          transactions: removed
+              .filter(t => isInvoicePayment(t) && t.status === 'COMPLETED')
+              .reduce((acc, t) => reopenInvoices(acc, t.settledBills), prev.transactions)
+              .filter(t => !removedIds.has(t.id)),
           accounts: removed.reduce((accs, t) => replaceInBalances(accs, t, null), prev.accounts),
           goals: prev.goals.map(g => goalBack.has(g.id) ? { ...g, currentAmount: Math.max(0, round2(g.currentAmount - (goalBack.get(g.id) || 0))) } : g)
       }));
       if (!IS_DEMO_MODE) {
           removed.forEach(t => databaseService.deleteTransaction(t.id));
+          persistBillDiff(prevState.transactions, next.transactions);
           persistAccountDiff(prevState.accounts, next.accounts);
           next.goals.forEach(g => { if (goalBack.has(g.id)) databaseService.updateGoal(g); });
       }
@@ -583,6 +610,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const payCreditCardInvoice = (cardId: string, accountId: string, amount: number, date: string) => {
       const card = stateRef.current.creditCards.find(c => c.id === cardId);
+      // Baixa so as faturas deste cartao (B13): a quitada vira COMPLETED; a parcial tem o valor reduzido.
+      // O log vai no pagamento para que excluir/reverter o pagamento reabra as faturas.
+      const { transactions: settledTxs, settled } = settleInvoices(stateRef.current.transactions, stateRef.current.creditCards, cardId, amount);
+      const before = stateRef.current.transactions;
+      update(prev => ({ ...prev, transactions: settledTxs }));
+      persistBillDiff(before, settledTxs);
       insertTransactions([{
           id: crypto.randomUUID(),
           description: `Pagamento Fatura${card ? ` ${card.name}` : ''}`,
@@ -591,17 +624,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           accountId,
           categoryId: 'pay',
           invoiceCardId: cardId,
+          settledBills: settled,
           date,
           userId: stateRef.current.user?.id || MOCK_USER.id,
           status: 'COMPLETED'
       }]);
-
-      // Baixa so as faturas deste cartao (B13): a quitada vira COMPLETED; a parcial tem o valor reduzido
-      const before = stateRef.current.transactions;
-      const next = update(prev => ({ ...prev, transactions: settleInvoices(prev.transactions, prev.creditCards, cardId, amount) }));
-      if (!IS_DEMO_MODE) {
-          next.transactions.forEach((t, i) => { if (t !== before[i] && t.invoiceCardId === cardId && t.categoryId === 'bill') databaseService.updateTransaction(t); });
-      }
   };
 
   // --- CRUD ---
