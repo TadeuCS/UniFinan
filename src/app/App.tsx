@@ -15,6 +15,7 @@ import { AccountForm } from '@pages/accounts/ui/AccountForm';
 import { CreditCardForm } from '@pages/credit-cards/ui/CreditCardForm';
 import { Login } from '@pages/auth/ui/Login';
 import { NotificationsView } from '@pages/dashboard/ui/NotificationsView';
+import { NotFound } from '@pages/not-found/ui/NotFound';
 import { 
   MembersView, 
   AccountsListView, 
@@ -84,6 +85,7 @@ const App: React.FC = () => {
               <Route path="/budgets" element={<BudgetsView />} />
               <Route path="/reports" element={<ReportsView />} />
               <Route path="/settings" element={<SettingsView />} />
+              <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
       </HashRouter>
