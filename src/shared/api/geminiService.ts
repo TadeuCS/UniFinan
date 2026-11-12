@@ -1,7 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { AppState } from "../types";
 
-const apiKey = import.meta.env.VITE_API_KEY;
+const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
 const ai = new GoogleGenAI({ apiKey: apiKey || "" });
 
 export const getGamificationAdvice = async (state: AppState): Promise<string> => {

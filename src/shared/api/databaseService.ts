@@ -1,7 +1,7 @@
 
 import { supabase } from '@shared/lib/supabase';
 import { Account, Transaction, Category, Goal, CreditCard, AppState } from '@shared/types';
-import { DEFAULT_CATEGORIES, MOCK_USER } from '@shared/config/constants';
+import { DEFAULT_CATEGORIES } from '@shared/config/constants';
 
 // Helper to map DB snake_case to App camelCase
 const mapTransactionFromDB = (t: any): Transaction => ({
@@ -19,7 +19,10 @@ const mapTransactionFromDB = (t: any): Transaction => ({
     frequency: t.frequency,
     installmentCurrent: t.installment_current,
     installmentTotal: t.installment_total,
-    goalId: t.goal_id
+    goalId: t.goal_id,
+    // Opcional: so existe se a coluna `to_account_id` foi criada no banco (ver CONTRATO-2L.md).
+    toAccountId: t.to_account_id || undefined,
+    parentTransactionId: t.parent_transaction_id || undefined
 });
 
 const mapAccountFromDB = (a: any): Account => ({
@@ -61,12 +64,25 @@ const mapGoalFromDB = (g: any): Goal => ({
     icon: g.icon
 });
 
+// Id do usuario autenticado (fonte unica de user_id nas gravacoes).
+const getUserId = async (): Promise<string | null> => {
+    // getSession le a sessao em memoria/storage (sem ida ao servidor por transacao)
+    try {
+        const { data: { session } } = await supabase.auth.getSession();
+        return session?.user?.id ?? null;
+    } catch (error) {
+        console.error('DB: falha ao ler a sessao', error);
+        return null;
+    }
+};
+
 export const databaseService = {
   async fetchAllData(): Promise<Partial<AppState> | null> {
     try {
         const { data: { user } } = await supabase.auth.getUser();
-        // Fallback for demo: use a default ID if no auth user, or MOCK_USER id
-        const userId = user?.id || MOCK_USER.id; 
+        // Sem usuario autenticado nao ha o que carregar (nunca usar um id ficticio).
+        const userId = user?.id;
+        if (!userId) return null;
 
         console.log("Fetching data for user:", userId);
 
@@ -94,6 +110,7 @@ export const databaseService = {
   },
   
   async createTransaction(t: Transaction) {
+      const authId = await getUserId();
       const { error } = await supabase.from('transactions').insert({
           id: t.id,
           description: t.description,
@@ -104,7 +121,7 @@ export const databaseService = {
           category_id: t.categoryId,
           account_id: t.accountId,
           credit_card_id: t.creditCardId,
-          user_id: t.userId,
+          user_id: authId ?? t.userId,
           is_recurring: t.isRecurring,
           frequency: t.frequency,
           installment_current: t.installmentCurrent,
@@ -128,9 +145,14 @@ export const databaseService = {
       if (error) console.error("DB Update Transaction Error", error);
   },
 
+  async deleteTransaction(id: string) {
+      const { error } = await supabase.from('transactions').delete().eq('id', id);
+      if (error) console.error("DB Delete Transaction Error", error);
+  },
+
   async createAccount(a: Account) {
-      // We need user_id, assuming current mock user if not present
-      const userId = MOCK_USER.id; 
+      const userId = await getUserId();
+      if (!userId) { console.error('DB: sem usuario autenticado, gravacao ignorada'); return; }
       const { error } = await supabase.from('accounts').insert({
           id: a.id,
           name: a.name,
@@ -158,7 +180,8 @@ export const databaseService = {
   },
   
   async createCard(c: CreditCard) {
-      const userId = MOCK_USER.id;
+      const userId = await getUserId();
+      if (!userId) { console.error('DB: sem usuario autenticado, gravacao ignorada'); return; }
       const { error } = await supabase.from('credit_cards').insert({
           id: c.id,
           name: c.name,
@@ -185,7 +208,8 @@ export const databaseService = {
   },
   
   async createGoal(g: Goal) {
-      const userId = MOCK_USER.id;
+      const userId = await getUserId();
+      if (!userId) { console.error('DB: sem usuario autenticado, gravacao ignorada'); return; }
       const { error } = await supabase.from('goals').insert({
           id: g.id,
           name: g.name,
@@ -207,16 +231,29 @@ export const databaseService = {
   },
   
   async createCategory(c: Category) {
-      const userId = MOCK_USER.id;
+      const userId = await getUserId();
+      if (!userId) { console.error('DB: sem usuario autenticado, gravacao ignorada'); return; }
       const { error } = await supabase.from('categories').insert({
           id: c.id,
           name: c.name,
           icon: c.icon,
           type: c.type,
           color: c.color,
+          budget_limit: c.budgetLimit ?? null,
           user_id: userId,
           is_default: false
       });
       if (error) console.error("DB Create Category Error", error);
+  },
+
+  async updateCategory(c: Category) {
+      const { error } = await supabase.from('categories').update({
+          name: c.name,
+          icon: c.icon,
+          type: c.type,
+          color: c.color,
+          budget_limit: c.budgetLimit ?? null
+      }).eq('id', c.id);
+      if (error) console.error("DB Update Category Error", error);
   }
 };

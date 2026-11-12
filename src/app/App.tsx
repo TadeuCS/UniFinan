@@ -1,5 +1,5 @@
 import React from 'react';
-import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from '@app/providers/AppProvider';
 import { PrivateLayout } from '@app/layouts/BaseLayout';
 import { AuthLayout } from '@app/layouts/AuthLayout';
@@ -25,17 +25,31 @@ import {
   SettingsView 
 } from '@pages/settings/ui/ManagementViews';
 
+const AuthLoadingScreen: React.FC = () => (
+  <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950" role="status" aria-label="Carregando">
+    <div className="size-8 rounded-full border-4 border-slate-200 border-t-primary-500 animate-spin" />
+  </div>
+);
+
+// Enquanto a sessao carrega, nao redireciona (evita perder o deep link); ao deslogado guarda a rota de origem.
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user } = useApp();
-  
-  if (!user) return <Navigate to="/login" replace />;
+  const { user, isAuthLoading } = useApp();
+  const location = useLocation();
+
+  if (isAuthLoading) return <AuthLoadingScreen />;
+  if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
 
   return <>{children}</>;
 };
 
 const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const { user } = useApp();
-    if (user) return <Navigate to="/" replace />;
+    const { user, isAuthLoading } = useApp();
+    const location = useLocation();
+    if (isAuthLoading) return <AuthLoadingScreen />;
+    if (user) {
+      const from = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from;
+      return <Navigate to={from?.pathname ? `${from.pathname}${from.search || ''}` : '/'} replace />;
+    }
     return <>{children}</>;
 };
 

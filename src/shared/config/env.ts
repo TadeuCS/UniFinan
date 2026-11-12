@@ -1,18 +1,12 @@
 // Environment Variables
+// ATENCAO: toda variavel VITE_* e embutida no bundle e fica publica no navegador.
+// Aqui so entram valores publicos (URL/anon key do Supabase, flags de demo) e a
+// chave do Gemini (risco conhecido, ver .env.example). Segredos de terceiros
+// (Belvo, Stripe, Upstash, OneSignal REST, OpenAI) devem viver em Edge Functions.
 export const ENV = {
   GEMINI_API_KEY: import.meta.env.VITE_GEMINI_API_KEY,
-  OPENAI_API_KEY: import.meta.env.VITE_OPENAI_API_KEY,
   SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
   SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
-  ONESIGNAL_APP_ID: import.meta.env.VITE_ONESIGNAL_APP_ID,
-  ONESIGNAL_API_KEY: import.meta.env.VITE_ONESIGNAL_API_KEY,
-  BELVO_SECRET_ID: import.meta.env.VITE_BELVO_SECRET_ID,
-  BELVO_SECRET_PASSWORD: import.meta.env.VITE_BELVO_SECRET_PASSWORD,
-  STRIPE_SECRET_KEY: import.meta.env.VITE_STRIPE_SECRET_KEY,
-  UPSTASH_REST_URL: import.meta.env.VITE_UPSTASH_REST_URL,
-  UPSTASH_REST_TOKEN: import.meta.env.VITE_UPSTASH_REST_TOKEN,
-  SENTRY_DSN: import.meta.env.VITE_SENTRY_DSN,
-  POSTHOG_API_KEY: import.meta.env.VITE_POSTHOG_API_KEY,
-  EXCHANGE_RATE_API_KEY: import.meta.env.VITE_EXCHANGE_RATE_API_KEY,
-  IS_DEMO_MODE: import.meta.env.VITE_IS_DEMO_MODE === 'true'
+  IS_DEMO_MODE: import.meta.env.VITE_IS_DEMO_MODE === 'true',
+  SKIP_LOGIN: import.meta.env.VITE_SKIP_LOGIN === 'true'
 } as const;
