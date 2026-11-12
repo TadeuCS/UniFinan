@@ -1,6 +1,6 @@
 
 
-import { Account, AppState, Category, CreditCard, Goal, Transaction, User } from '../types';
+import { Account, AppState, Category, CreditCard, DashboardCardType, Goal, Transaction, User } from '../types';
 
 export const MOCK_USER: User = {
   id: 'u1',
@@ -56,6 +56,10 @@ export const MOCK_NOTIFICATIONS = [
   { id: 'n3', title: 'Dica do dia', message: 'Que tal rever os gastos com delivery?', date: new Date(Date.now() - 172800000).toISOString(), read: true, type: 'TIPS' },
 ];
 
+/** Todos os cards possiveis do Dashboard (para mostrar/ocultar em "Organizar"). */
+export const ALL_DASHBOARD_CARDS: DashboardCardType[] = ['BALANCE', 'ACCOUNTS', 'CREDIT_CARDS', 'BUDGETS', 'EXPENSES_CHART', 'GAMIFICATION'];
+export const DEFAULT_DASHBOARD_LAYOUT: DashboardCardType[] = [...ALL_DASHBOARD_CARDS];
+
 export const EMPTY_STATE: AppState = {
   user: null, 
   familyMembers: [],
@@ -68,10 +72,10 @@ export const EMPTY_STATE: AppState = {
   isLoading: false,
   isTransactionsLoading: false,
   settings: {
-    theme: 'LIGHT',
+    theme: 'light',
     language: 'pt-BR',
     isBalanceHidden: false,
-    dashboardLayout: ['BALANCE', 'ACCOUNTS', 'CREDIT_CARDS', 'BUDGETS', 'EXPENSES_CHART'],
+    dashboardLayout: [...DEFAULT_DASHBOARD_LAYOUT],
     openFinance: {
         enabled: false,
         provider: null

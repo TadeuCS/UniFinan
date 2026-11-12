@@ -68,7 +68,9 @@ export interface Transaction {
   frequency?: RecurrenceFrequency;
   installmentCurrent?: number;
   installmentTotal?: number;
-  parentTransactionId?: string;
+  parentTransactionId?: string; // id da 1a ocorrencia de uma serie (parcelas/recorrencia)
+  toAccountId?: string; // destino de uma TRANSFER (creditado ao efetivar)
+  invoiceCardId?: string; // cartao a que uma fatura (categoryId 'bill') ou pagamento ('pay') pertence
   goalId?: string;
 }
 
@@ -140,8 +142,10 @@ export interface NotificationSchedule {
 
 export type AppLanguage = 'pt-BR' | 'en-US' | 'es-ES';
 
+export type ThemeSetting = 'light' | 'dark' | 'system';
+
 export interface AppSettings {
-  theme: 'LIGHT' | 'DARK';
+  theme: ThemeSetting;
   language: AppLanguage;
   isBalanceHidden: boolean;
   dashboardLayout: DashboardCardType[];
