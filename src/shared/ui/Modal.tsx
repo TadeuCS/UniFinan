@@ -25,7 +25,7 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
           <h3 className="text-lg font-bold text-slate-800 dark:text-white">{title}</h3>
           <button 
             onClick={onClose} 
-            className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-800 dark:text-slate-800 dark:hover:text-slate-300 transition-colors"
+            className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-300 transition-colors"
           >
             <Icon name="close" size={20} />
           </button>

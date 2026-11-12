@@ -13,7 +13,7 @@ export const Input: React.FC<InputProps> = ({
   className = "",
   ...props
 }) => {
-  const baseStyles = "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm font-medium text-slate-700 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-800 focus:outline-none focus:ring-2 focus:ring-green-500 dark:focus:ring-green-400 transition-all";
+  const baseStyles = "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm font-medium text-slate-700 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-green-500 dark:focus:ring-green-400 transition-all";
 
   return (
     <div className={`${fullWidth ? 'w-full' : ''}`}>

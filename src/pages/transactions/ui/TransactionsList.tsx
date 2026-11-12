@@ -152,7 +152,7 @@ export const TransactionsList: React.FC = () => {
                         );
                     })
                 ) : (
-                    <div className="text-center py-12 text-slate-400 dark:text-slate-800">
+                    <div className="text-center py-12 text-slate-400 dark:text-slate-400">
                         <Icon name="search_off" size={48} className="mx-auto mb-2 opacity-50" />
                         <p>{t('transactions.noTransactions')}</p>
                         {searchQuery && <p className="text-xs mt-1">Busca: "{searchQuery}"</p>}
@@ -178,7 +178,7 @@ export const TransactionsList: React.FC = () => {
                     {/* Descrição */}
                     <div>
                         <label className="block text-xs font-bold text-slate-800 uppercase mb-1">{t('transactions.description')}</label>
-                        <input type="text" value={descriptionFilter} onChange={e => setDescriptionFilter(e.target.value)} placeholder={t('common.search')} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-800" />
+                        <input type="text" value={descriptionFilter} onChange={e => setDescriptionFilter(e.target.value)} placeholder={t('common.search')} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500" />
                     </div>
 
                     {/* Status & Categoria */}
@@ -213,9 +213,9 @@ export const TransactionsList: React.FC = () => {
                     <div>
                         <label className="block text-xs font-bold text-slate-800 uppercase mb-1">{t('transactions.valueRange')}</label>
                         <div className="flex items-center gap-2">
-                            <input type="number" placeholder="Mín" value={minAmount} onChange={e => setMinAmount(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-800" />
+                            <input type="number" placeholder="Mín" value={minAmount} onChange={e => setMinAmount(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500" />
                             <span className="text-slate-400">-</span>
-                            <input type="number" placeholder="Máx" value={maxAmount} onChange={e => setMaxAmount(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-800" />
+                            <input type="number" placeholder="Máx" value={maxAmount} onChange={e => setMaxAmount(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2 text-sm text-slate-700 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500" />
                         </div>
                     </div>
 

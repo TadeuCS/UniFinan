@@ -108,7 +108,7 @@ export const Dashboard: React.FC = () => {
             <BalanceCard 
                 stats={{
                     ...monthStats,
-                    totalExpense: monthStats.totArthurpense
+                    totalExpense: monthStats.totalExpense
                 }} 
                 showProvisioned={showProvisioned} 
                 onToggleProvisioned={() => setShowProvisioned(!showProvisioned)} 
@@ -169,7 +169,7 @@ export const Dashboard: React.FC = () => {
                         }`}
                     >
                         <div className="flex items-center gap-3">
-                            <Icon name="drag_indicator" className="text-slate-300 dark:text-slate-800 cursor-grab active:cursor-grabbing" size={20} />
+                            <Icon name="drag_indicator" className="text-slate-300 dark:text-slate-400 cursor-grab active:cursor-grabbing" size={20} />
                             <span className="font-bold text-sm text-slate-700 dark:text-white">{CARD_NAMES[card as DashboardCardType]}</span>
                         </div>
                         <div className="flex gap-1">

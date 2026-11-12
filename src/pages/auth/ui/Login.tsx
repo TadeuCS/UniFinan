@@ -290,7 +290,7 @@ export const Login: React.FC = () => {
             </button>
             
             {/* Show "Ambiente Seguro" text only in Real Mode to assure users, or "Simulado" in Demo */}
-            <p className="mt-8 text-[10px] text-slate-400 dark:text-slate-800 text-center">
+            <p className="mt-8 text-[10px] text-slate-400 dark:text-slate-400 text-center">
                 {isDemoMode ? 'Ambiente seguro simulado.' : 'Login seguro via Supabase Auth.'}
             </p>
             
@@ -324,7 +324,7 @@ export const Login: React.FC = () => {
                        </div>
                        <button 
                             onClick={(e) => removeAccount(e, acc.id)}
-                            className="p-2 text-slate-400 dark:text-slate-800 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors"
+                            className="p-2 text-slate-400 dark:text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors"
                        >
                            <Icon name="close" size={16} />
                        </button>

@@ -25,7 +25,7 @@ export const AccountsWidget: React.FC<{ accounts: Account[] }> = ({ accounts }) 
                   </div>
                   <div>
                       <span className="text-xs font-bold text-slate-700 dark:text-slate-200 block truncate max-w-[80px]">{acc.name}</span>
-                      <span className="text-[10px] text-slate-400 dark:text-slate-800 block">{acc.type === 'CHECKING' ? 'Corrente' : 'Outra'}</span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-400 block">{acc.type === 'CHECKING' ? 'Corrente' : 'Outra'}</span>
                   </div>
                </div>
                <p className="font-bold text-slate-800 dark:text-white text-sm">R$ {acc.balance.toLocaleString('pt-BR', { compactDisplay: 'short', notation: 'compact' })}</p>
