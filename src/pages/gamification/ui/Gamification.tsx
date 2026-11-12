@@ -3,7 +3,7 @@ import { useApp } from '@app/providers/AppProvider';
 import { Icon, Button, Badge, Card } from '@shared/ui';
 import { useMoney } from '@shared/hooks/useMoney';
 import { getGamificationAdvice } from '@shared/api/geminiService';
-import { POINTS_PER_LEVEL, isInvoiceSettlement } from '@shared/lib/finance';
+import { POINTS_PER_LEVEL, isInvoiceSettlement, isAdjustment } from '@shared/lib/finance';
 import { dayOf, monthRange, parseLocalDate } from '@shared/lib/date';
 
 const AI_ERROR_PREFIX = 'Não foi possível';
@@ -33,7 +33,7 @@ export const Gamification: React.FC = () => {
   const monthlySavings = useMemo(() => {
     const { start, next } = monthRange(new Date());
     return transactions.reduce((acc, t) => {
-      if (t.status !== 'COMPLETED' || t.type === 'TRANSFER' || isInvoiceSettlement(t)) return acc;
+      if (t.status !== 'COMPLETED' || t.type === 'TRANSFER' || isInvoiceSettlement(t) || isAdjustment(t)) return acc;
       const d = parseLocalDate(dayOf(t.date));
       if (d < start || d >= next) return acc;
       return acc + (t.type === 'INCOME' ? t.amount : -t.amount);

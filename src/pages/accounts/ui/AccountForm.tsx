@@ -25,7 +25,7 @@ const TYPE_LABEL: Record<Account['type'], string> = {
 export const AccountForm: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
-  const { addAccount, updateAccount, removeAccount, addTransaction, accounts, transactions } = useApp();
+  const { addAccount, updateAccount, removeAccount, addTransaction, accounts, transactions, creditCards } = useApp();
   const { money } = useMoney();
 
   const existing = id ? accounts.find(a => a.id === id) : undefined;
@@ -105,10 +105,13 @@ export const AccountForm: React.FC = () => {
     return transactions.filter(t => (t.accountId === id || t.toAccountId === id) && !t.creditCardId && !isInvoiceBill(t));
   }, [id, transactions]);
 
-  const linkedCount = useMemo(() => (id ? transactions.filter(t => t.accountId === id).length : 0), [id, transactions]);
+  // So o que o extrato mostra: lancamentos desta conta, sem compras de cartao nem faturas memo
+  const linkedCount = useMemo(() => accountTxs.filter(t => t.accountId === id).length, [id, accountTxs]);
+  const linkedCards = useMemo(() => (id ? creditCards.filter(c => c.linkedAccountId === id) : []), [id, creditCards]);
+  const blockingCards = linkedCards.map(c => c.name).join(', ');
 
   const handleDelete = () => {
-    if (!id) return;
+    if (!id || linkedCards.length > 0) return;
     removeAccount(id);
     setIsDeleteOpen(false);
     navigate('/accounts');
@@ -254,7 +257,7 @@ export const AccountForm: React.FC = () => {
                 Excluir conta
               </Button>
               <p className="text-xs text-slate-600 dark:text-slate-400 text-center">
-                Pede confirmação. Os {linkedCount} lançamentos desta conta também serão excluídos.
+                {linkedCards.length > 0 ? `Não pode ser excluída enquanto paga a fatura de: ${blockingCards}.` : `Pede confirmação. Os ${linkedCount} lançamentos desta conta também serão excluídos.`}
               </p>
             </section>
           )}
@@ -349,12 +352,18 @@ export const AccountForm: React.FC = () => {
 
       <Modal isOpen={isDeleteOpen} onClose={() => setIsDeleteOpen(false)} title="Excluir conta">
         <div className="space-y-4">
-          <p className="text-sm text-slate-700 dark:text-slate-300">
-            Excluir <strong>{existing?.name}</strong>? Os {linkedCount} lançamentos vinculados também serão apagados permanentemente. Essa ação não pode ser desfeita.
-          </p>
+          {linkedCards.length > 0 ? (
+            <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">
+              Não é possível excluir <strong>{existing?.name}</strong>: ela paga a fatura {linkedCards.length > 1 ? 'dos cartões' : 'do cartão'} {blockingCards}. Troque a conta de pagamento {linkedCards.length > 1 ? 'deles' : 'dele'} e tente de novo.
+            </p>
+          ) : (
+            <p className="text-sm text-slate-700 dark:text-slate-300">
+              Excluir <strong>{existing?.name}</strong>? Os {linkedCount} lançamentos desta conta serão apagados permanentemente. Transferências recebidas de outras contas continuam registradas na conta de origem. Essa ação não pode ser desfeita.
+            </p>
+          )}
           <div className="flex gap-2">
-            <Button variant="secondary" className="flex-1" onClick={() => setIsDeleteOpen(false)}>Cancelar</Button>
-            <Button variant="danger" className="flex-1" onClick={handleDelete}>Excluir conta</Button>
+            <Button variant="secondary" className="flex-1" onClick={() => setIsDeleteOpen(false)}>{linkedCards.length > 0 ? 'Entendi' : 'Cancelar'}</Button>
+            {linkedCards.length === 0 && <Button variant="danger" className="flex-1" onClick={handleDelete}>Excluir conta</Button>}
           </div>
         </div>
       </Modal>

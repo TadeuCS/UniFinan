@@ -9,7 +9,7 @@ import { normalizeStoredDate } from '@shared/lib/date';
 import { normalizeTheme, resolveSavedTheme } from '@shared/lib/theme';
 import {
   computeInvoiceBills, deriveGamification, expandRecurrence, openInvoiceAmount,
-  replaceInBalances, settleInvoices, reopenInvoices, isInvoicePayment, goalDeltas, round2
+  replaceInBalances, settleInvoices, reopenInvoices, isInvoicePayment, isAdjustment, purgeAccount, goalDeltas, round2
 } from '@shared/lib/finance';
 import { useTranslation } from 'react-i18next';
 
@@ -503,7 +503,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           status: isCard ? 'COMPLETED' : (options?.initialStatus || txData.status || 'COMPLETED'),
           goalId: options?.goalId ?? txData.goalId
       };
-      insertTransactions(expandRecurrence(base, options));
+      // Ajuste de saldo nao pontua (evita subir de nivel mexendo no saldo)
+      insertTransactions(expandRecurrence(base, options), isAdjustment(base) ? 0 : 10);
   };
 
   const updateTransaction = (tx: Transaction) => {
@@ -662,12 +663,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const removeAccount = (accountId: string) => {
-      update(prev => ({
-          ...prev,
-          accounts: prev.accounts.filter(a => a.id !== accountId),
-          transactions: prev.transactions.filter(t => t.accountId !== accountId)
-      }));
-      if (!IS_DEMO_MODE) databaseService.deleteAccount(accountId);
+      const prevState = stateRef.current;
+      const next = update(prev => {
+          const r = purgeAccount(prev.transactions, prev.goals, accountId);
+          return { ...prev, accounts: prev.accounts.filter(a => a.id !== accountId), transactions: r.transactions, goals: r.goals };
+      });
+      if (!IS_DEMO_MODE) {
+          persistBillDiff(prevState.transactions, next.transactions);
+          next.goals.forEach((g, i) => { if (g !== prevState.goals[i]) databaseService.updateGoal(g); });
+          databaseService.deleteAccount(accountId);
+      }
   };
 
   const addCreditCard = (c: Omit<CreditCard, 'id' | 'currentInvoice'>) => {

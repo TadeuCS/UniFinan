@@ -65,7 +65,8 @@ export const CreditCardForm: React.FC = () => {
     setClosingDay(card.closingDay.toString());
     setDueDay(card.dueDay.toString());
     setColor(card.color);
-    setLinkedAccountId(card.linkedAccountId);
+    // Cartao legado com conta CASH/INVESTMENT: o Select so lista contas pagaveis, entao o state segue a opcao exibida
+    setLinkedAccountId(payableAccounts.some(a => a.id === card.linkedAccountId) ? card.linkedAccountId : payableAccounts[0]?.id || '');
   }, [id]);
 
   useEffect(() => {
