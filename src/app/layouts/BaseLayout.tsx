@@ -1,8 +1,14 @@
-
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, Link } from 'react-router-dom';
 import { useApp } from '@app/providers/AppProvider';
-import { Icon, Sidebar, SidebarContent, ThemeToggle } from '@shared/ui';
+import { Icon, Sidebar, SidebarContent, ThemeToggle, Avatar } from '@shared/ui';
+
+const PAGE_TITLES: Record<string, string> = {
+  '/': 'Início',
+  '/transactions': 'Extrato',
+  '/goals': 'Metas',
+  '/gamification': 'Conquistas',
+};
 
 export const PrivateLayout: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -13,88 +19,103 @@ export const PrivateLayout: React.FC = () => {
   const canTransact = user?.permissions?.canManageTransactions ?? true;
 
   const mainTabsRoutes = ['/', '/transactions', '/goals', '/gamification'];
-  const appShellRoutes = ['/', '/transactions', '/goals', '/gamification'];
-  
-  const showHeader = appShellRoutes.includes(location.pathname);
-  const showBottomNav = !isSidebarOpen && mainTabsRoutes.includes(location.pathname);
 
-  // Filter out FAB if no permission
+  const showHeader = mainTabsRoutes.includes(location.pathname);
+  const showBottomNav = !isSidebarOpen && mainTabsRoutes.includes(location.pathname);
+  const pageTitle = PAGE_TITLES[location.pathname] ?? 'UniFinan';
+
+  // Fecha o menu ao navegar e com a tecla Esc.
+  useEffect(() => { setIsSidebarOpen(false); }, [location.pathname]);
+  useEffect(() => {
+    if (!isSidebarOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsSidebarOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isSidebarOpen]);
+
   const navItems = [
-    { to: '/', icon: 'dashboard', label: 'Início' },
+    { to: '/', icon: 'home', label: 'Início' },
     { to: '/transactions', icon: 'receipt_long', label: 'Extrato' },
-    { to: '/new-transaction', icon: 'add', label: 'Novo', isFab: true, hidden: !canTransact },
-    { to: '/goals', icon: 'flag', label: 'Sonhos' },
-    { to: '/gamification', icon: 'trophy', label: 'Jogar' },
+    { to: '/new-transaction', icon: 'add', label: 'Nova transação', isFab: true, hidden: !canTransact },
+    { to: '/goals', icon: 'flag', label: 'Metas' },
+    { to: '/gamification', icon: 'emoji_events', label: 'Conquistas' },
   ].filter(item => !item.hidden);
+
+  const eyeLabel = settings.isBalanceHidden ? 'Mostrar valores' : 'Ocultar valores';
+  const bellLabel = unreadCount > 0 ? `Notificações, ${unreadCount} não lida${unreadCount > 1 ? 's' : ''}` : 'Notificações';
+  const iconBtn = 'relative size-11 flex items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500';
 
   return (
     <div className="flex h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300 overflow-hidden">
-      
-      {/* DESKTOP SIDEBAR (Visible on md+) */}
-      <aside className="hidden md:flex w-72 flex-col h-full border-r border-slate-200 dark:border-slate-800 shadow-xl z-20">
+
+      {/* Menu lateral fixo (md+) */}
+      <aside className="hidden md:flex w-72 flex-col h-full border-r border-slate-200 dark:border-slate-800 z-20">
          <div className="flex-1 overflow-hidden">
             <SidebarContent variant="desktop" />
          </div>
       </aside>
 
-      {/* MOBILE SIDEBAR (Drawer) */}
+      {/* Menu lateral em gaveta (mobile) */}
       <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
 
-      {/* MAIN CONTENT AREA */}
       <div className="flex-1 flex flex-col h-full relative overflow-hidden">
-          
-          {/* Header */}
+
           {showHeader && (
-            <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md p-4 sticky top-0 z-30 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between transition-all animate-slide-down md:px-8">
-               <div className="flex items-center gap-3">
-                  <button onClick={() => setIsSidebarOpen(true)} className="md:hidden p-2 -ml-2 text-slate-700 dark:text-slate-200 rounded-xl active:bg-slate-100 dark:active:bg-slate-800 transition-colors focus:ring-2 focus:ring-primary-500" aria-label="Abrir menu lateral">
-                     <Icon name="menu" size={26} />
+            <header className="bg-slate-100/90 dark:bg-slate-950/90 backdrop-blur-md px-4 py-3 sticky top-0 z-30 flex items-center justify-between md:px-8 md:py-4 md:bg-slate-100 md:dark:bg-slate-950">
+               <div className="flex items-center gap-3 min-w-0">
+                  <button
+                    onClick={() => setIsSidebarOpen(true)}
+                    className="md:hidden rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                    aria-label="Abrir menu"
+                  >
+                    <Avatar src={user?.avatar} initial={user?.name} alt="" size="md" color="bg-accent-700" />
                   </button>
-                  <h1 className="text-lg font-bold text-slate-800 dark:text-white tracking-tight md:text-2xl">UniFinan</h1>
+                  <div className="flex flex-col min-w-0 md:hidden">
+                     <span className="text-xs text-slate-600 dark:text-slate-400">Olá,</span>
+                     <span className="text-base font-semibold truncate">{user?.name}</span>
+                  </div>
+                  <h1 className="sr-only md:not-sr-only text-2xl font-bold tracking-tight">{pageTitle}</h1>
                </div>
-               <div className="flex items-center gap-2">
-                  <button onClick={toggleBalanceVisibility} className="p-2 text-slate-800 hover:text-slate-700 dark:text-slate-200 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:ring-2 focus:ring-primary-500" aria-label={settings.isBalanceHidden ? 'Mostrar saldo' : 'Ocultar saldo'}>
-                     <Icon name={settings.isBalanceHidden ? 'visibility_off' : 'visibility'} size={22} />
+               <div className="flex items-center gap-1 md:gap-2">
+                  <button onClick={toggleBalanceVisibility} className={iconBtn} aria-label={eyeLabel} aria-pressed={settings.isBalanceHidden}>
+                     <Icon name={settings.isBalanceHidden ? 'visibility_off' : 'visibility'} size={24} />
                   </button>
-                  <Link to="/notifications" className="text-slate-800 hover:text-slate-700 dark:text-slate-200 dark:hover:text-slate-200 relative p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                  <Link to="/notifications" className={iconBtn} aria-label={bellLabel}>
                       <Icon name="notifications" size={24} />
                       {unreadCount > 0 && (
-                        <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full border border-white dark:border-slate-900"></span>
+                        <span aria-hidden="true" className="absolute top-1.5 right-1.5 min-w-4 h-4 px-1 rounded-full bg-danger-600 text-white text-xs font-bold leading-4 text-center border-2 border-slate-100 dark:border-slate-950 box-content">{unreadCount > 9 ? '9+' : unreadCount}</span>
                       )}
                   </Link>
                   <ThemeToggle />
-                  <div className="hidden md:flex items-center gap-3 ml-4 pl-4 border-l border-slate-200 dark:border-slate-700">
-                      <div className="text-right">
-                          <p className="text-sm font-bold text-slate-800 dark:text-white">{user?.name}</p>
-                          <p className="text-xs text-slate-800 dark:text-slate-200">Nível {user?.points ? Math.floor(user.points / 1000) + 1 : 1}</p>
-                      </div>
-                      <img src={user?.avatar} className="w-10 h-10 rounded-full border border-slate-200 dark:border-slate-700" />
-                  </div>
+                  {canTransact && (
+                    <Link to="/new-transaction" className="hidden md:inline-flex items-center gap-1.5 ml-2 min-h-11 px-4 rounded-xl bg-primary-700 hover:bg-primary-800 text-white text-[15px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2">
+                      <Icon name="add" size={20} />
+                      Nova transação
+                    </Link>
+                  )}
                </div>
-            </div>
+            </header>
           )}
 
-          {/* Scrollable Main Content */}
-          <main className={`flex-1 overflow-y-auto no-scrollbar p-4 md:p-8 animate-fade-in ${!showHeader ? 'pt-6' : ''} ${showBottomNav ? 'pb-28' : 'pb-4'}`}>
-            {/* Constrain width only on mobile, allow full width on desktop */}
+          <main className={`flex-1 overflow-y-auto no-scrollbar px-4 pb-4 md:px-8 animate-fade-in ${!showHeader ? 'pt-6' : 'pt-2'} ${showBottomNav ? 'pb-28 md:pb-4' : ''}`}>
             <div className="md:w-full md:max-w-7xl md:mx-auto max-w-md mx-auto w-full">
                 <Outlet />
             </div>
           </main>
 
-          {/* Mobile Bottom Navigation */}
           {showBottomNav && (
-            <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border-t border-slate-200/60 dark:border-slate-800 pb-safe pt-1 z-50 h-[84px] shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.02)] animate-slide-up">
-                <div className="max-w-md mx-auto grid grid-cols-5 h-full items-start pt-3">
+            <nav aria-label="Navegação principal" className="md:hidden fixed bottom-0 left-0 right-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 pb-safe pt-2 z-40 h-[84px]">
+                <div className="max-w-md mx-auto grid h-full items-start" style={{ gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))` }}>
                 {navItems.map((item) => {
                     if (item.isFab) {
                         return (
-                            <div key={item.to} className="relative flex justify-center -top-8 group">
+                            <div key={item.to} className="flex justify-center">
                                 <NavLink
                                     to={item.to}
-                                    className="bg-primary-600 text-white rounded-full w-14 h-14 flex items-center justify-center shadow-lg shadow-primary-600/40 transform transition-all duration-200 active:scale-90 group-hover:scale-105 group-hover:shadow-primary-600/60"
+                                    aria-label={item.label}
+                                    className="size-13 rounded-xl bg-primary-700 hover:bg-primary-800 text-white flex items-center justify-center shadow-md transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
                                 >
-                                    <Icon name="add" size={32} />
+                                    <Icon name="add" size={28} />
                                 </NavLink>
                             </div>
                         );
@@ -104,20 +125,13 @@ export const PrivateLayout: React.FC = () => {
                         <NavLink
                             key={item.to}
                             to={item.to}
-                            className={({ isActive }) => `
-                            flex flex-col items-center justify-start gap-1 transition-all duration-200 group
-                            ${isActive ? 'text-primary-700 dark:text-primary-400' : 'text-slate-400 hover:text-slate-800 dark:hover:text-slate-300'}
-                            `}
+                            end={item.to === '/'}
+                            className={({ isActive }) => `min-h-11 flex flex-col items-center justify-start gap-0.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${isActive ? 'text-primary-700 dark:text-primary-400' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'}`}
                         >
                             {({ isActive }) => (
                             <>
-                                <div className={`transition-transform duration-300 ${isActive ? '-translate-y-1' : 'group-active:scale-90'}`}>
-                                    <Icon name={item.icon} filled={isActive} size={26} />
-                                </div>
-                                <span className={`text-[10px] transition-all ${isActive ? 'font-bold opacity-100' : 'font-medium opacity-80'}`}>
-                                    {item.label}
-                                </span>
-                                <span className={`w-1 h-1 bg-primary-600 dark:bg-primary-400 rounded-full mt-1 transition-all duration-300 ${isActive ? 'opacity-100 scale-100' : 'opacity-0 scale-0'}`}></span>
+                                <Icon name={item.icon} filled={isActive} size={26} />
+                                <span className={`text-xs ${isActive ? 'font-semibold' : 'font-medium'}`}>{item.label}</span>
                             </>
                             )}
                         </NavLink>
