@@ -7,6 +7,8 @@ export interface SwitchProps {
   activeColor?: 'emerald' | 'indigo' | 'primary' | 'red' | 'blue';
   disabled?: boolean;
   className?: string;
+  /** Rotulo acessivel do controle (opcional). */
+  label?: string;
 }
 
 export const Switch: React.FC<SwitchProps> = ({ 
@@ -15,7 +17,8 @@ export const Switch: React.FC<SwitchProps> = ({
   size = 'md',
   activeColor = 'emerald',
   disabled = false,
-  className = ''
+  className = '',
+  label
 }) => {
   
   const sizes = {
@@ -44,6 +47,7 @@ export const Switch: React.FC<SwitchProps> = ({
       } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} ${className}`}
       role="switch"
       aria-checked={checked}
+      aria-label={label}
       tabIndex={disabled ? -1 : 0}
       onKeyDown={(e) => {
         if (!disabled && (e.key === 'Enter' || e.key === ' ')) {
