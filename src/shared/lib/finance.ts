@@ -247,11 +247,14 @@ export const reopenInvoices = (txs: Transaction[], settled: SettledBill[] | unde
     const s = byId.get(t.id);
     if (!s) return t;
     if (s.paid === undefined) return { ...t, amount: s.prevAmount ?? t.amount, status: s.prevStatus }; // log legado
-    return {
-      ...t,
-      amount: s.partial ? round2(t.amount + s.paid) : t.amount,
-      status: s.partial ? t.status : s.prevStatus
-    };
+    // `amount` de fatura PENDING = saldo em aberto; de COMPLETED = o que a ultima baixa quitou.
+    if (t.status === 'COMPLETED') {
+      // Outro pagamento quitou a fatura: ao remover este, volta a ficar em aberto so o que ESTE pagou.
+      // Se foi o pagamento que quitou, volta a PENDING com o mesmo valor (que ele cobria).
+      return { ...t, status: 'PENDING', amount: s.partial ? round2(s.paid) : t.amount };
+    }
+    // Fatura ja reaberta por outra exclusao: devolve o valor deste pagamento ao saldo em aberto.
+    return { ...t, amount: round2(t.amount + s.paid) };
   });
 };
 

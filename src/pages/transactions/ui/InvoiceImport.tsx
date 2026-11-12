@@ -1,10 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '@app/providers/AppProvider';
-import { Button, EmptyState, Icon, IconButton, Input, Select } from '@shared/ui';
+import { Badge, Button, EmptyState, Icon, IconButton, Input, Select } from '@shared/ui';
 import { extractInvoiceFromPdf } from '@shared/api/geminiService';
 import { useMoney } from '@shared/hooks';
-import { localDateToStorageISO, toLocalISODate } from '@shared/lib/date';
+import { dayOf, localDateToStorageISO, parseLocalDate, toLocalISODate } from '@shared/lib/date';
 
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
 
@@ -15,13 +15,15 @@ interface DraftItem {
     amount: string;
     date: string; // AAAA-MM-DD
     categoryId: string;
+    categoryIsDefault: boolean; // sem sugestão da IA: usa a 1ª categoria de despesa
+    duplicate: boolean; // já existe lançamento igual neste cartão
 }
 
 type Step = 'pick' | 'loading' | 'error' | 'review';
 
 export const InvoiceImport: React.FC = () => {
     const navigate = useNavigate();
-    const { addTransaction, categories, creditCards } = useApp();
+    const { addTransaction, categories, creditCards, transactions } = useApp();
     const { money } = useMoney();
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -31,6 +33,7 @@ export const InvoiceImport: React.FC = () => {
     const [error, setError] = useState('');
     const [items, setItems] = useState<DraftItem[]>([]);
     const [editingKey, setEditingKey] = useState<number | null>(null);
+    const [isImporting, setIsImporting] = useState(false);
 
     const expenseCategories = useMemo(() => categories.filter(c => c.type === 'EXPENSE'), [categories]);
     const selectedCardId = cardId || creditCards[0]?.id || '';
@@ -75,15 +78,25 @@ export const InvoiceImport: React.FC = () => {
             const base64 = await readFile(file);
             if (!base64) throw new Error('O arquivo está vazio.');
             const found = await extractInvoiceFromPdf(base64);
-            const today = toLocalISODate();
-            setItems(found.map((i, idx) => ({
-                key: idx,
-                selected: true,
-                description: i.description,
-                amount: String(i.amount),
-                date: /^\d{4}-\d{2}-\d{2}$/.test(i.date) ? i.date : today,
-                categoryId: guessCategory(i.categoryGuess),
-            })));
+            const fallbackCat = expenseCategories[0]?.id || '';
+            const existing = transactions.filter(t => t.creditCardId === card.id);
+            setItems(found.map((i, idx) => {
+                const date = /^\d{4}-\d{2}-\d{2}$/.test(i.date) && toLocalISODate(parseLocalDate(i.date)) === i.date ? i.date : '';
+                const duplicate = existing.some(t =>
+                    dayOf(t.date) === date && Math.abs(t.amount - i.amount) < 0.005 &&
+                    t.description.trim().toLowerCase() === i.description.trim().toLowerCase());
+                const guessed = guessCategory(i.categoryGuess);
+                return {
+                    key: idx,
+                    selected: !duplicate,
+                    description: i.description,
+                    amount: String(i.amount),
+                    date,
+                    categoryId: guessed || fallbackCat,
+                    categoryIsDefault: !guessed,
+                    duplicate,
+                };
+            }));
             setEditingKey(null);
             setStep('review');
         } catch (err) {
@@ -95,22 +108,22 @@ export const InvoiceImport: React.FC = () => {
     const update = (key: number, patch: Partial<DraftItem>) =>
         setItems(prev => prev.map(i => (i.key === key ? { ...i, ...patch } : i)));
 
-    const valid = (i: DraftItem) => parseFloat(i.amount) > 0 && i.description.trim() !== '' && !!i.date;
+    const valid = (i: DraftItem) => parseFloat(i.amount) > 0 && i.description.trim() !== '' && !!i.date && !!i.categoryId;
     const chosen = items.filter(i => i.selected);
     const total = chosen.reduce((s, i) => s + (parseFloat(i.amount) || 0), 0);
     const allSelected = items.length > 0 && chosen.length === items.length;
-    const canImport = chosen.length > 0 && chosen.every(valid) && !!card;
+    const canImport = chosen.length > 0 && chosen.every(valid) && !!card && !isImporting;
 
     const handleImport = () => {
-        if (!card || !canImport) return;
-        const fallbackCat = expenseCategories[0]?.id || '';
+        if (!card || !canImport || isImporting) return;
+        setIsImporting(true);
         chosen.forEach(i => {
             addTransaction({
                 description: i.description.trim(),
                 amount: parseFloat(i.amount),
                 date: localDateToStorageISO(i.date),
                 type: 'EXPENSE',
-                categoryId: i.categoryId || fallbackCat,
+                categoryId: i.categoryId,
                 accountId: card.linkedAccountId,
                 creditCardId: card.id,
             }, { initialStatus: 'COMPLETED' });
@@ -235,9 +248,9 @@ export const InvoiceImport: React.FC = () => {
                                             <Icon name={item.selected ? 'check_box' : 'check_box_outline_blank'} size={24} className={item.selected ? 'text-primary-700 dark:text-primary-400' : 'text-slate-600 dark:text-slate-400'} />
                                         </button>
                                         <div className="flex-1 min-w-0">
-                                            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{item.description}</p>
+                                            <p className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100"><span className="truncate">{item.description}</span>{item.duplicate && <Badge variant="warning">Já lançado</Badge>}</p>
                                             <p className="text-xs text-slate-600 dark:text-slate-400">
-                                                {item.date.split('-').reverse().join('/')} · {cat?.name || 'Sem categoria'}
+                                                {item.date ? item.date.split('-').reverse().join('/') : 'Sem data'} · {cat?.name || 'Sem categoria'}{item.categoryIsDefault && cat ? ' (padrão)' : ''}
                                             </p>
                                         </div>
                                         <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 tabular-nums">{money(parseFloat(item.amount) || 0)}</span>
@@ -252,8 +265,8 @@ export const InvoiceImport: React.FC = () => {
                                                 label="Categoria"
                                                 fullWidth
                                                 value={item.categoryId}
-                                                onChange={e => update(item.key, { categoryId: e.target.value })}
-                                                options={[{ value: '', label: 'Sem categoria' }, ...expenseCategories.map(c => ({ value: c.id, label: c.name }))]}
+                                                onChange={e => update(item.key, { categoryId: e.target.value, categoryIsDefault: false })}
+                                                options={[...expenseCategories.map(c => ({ value: c.id, label: c.name }))]}
                                             />
                                         </div>
                                     )}
@@ -263,7 +276,7 @@ export const InvoiceImport: React.FC = () => {
                     </ul>
 
                     {chosen.some(i => !valid(i)) && (
-                        <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">Há itens selecionados sem descrição, valor ou data. Edite ou desmarque.</p>
+                        <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">Há itens selecionados sem descrição, valor, data ou categoria. Edite ou desmarque.</p>
                     )}
                     <Button fullWidth size="lg" disabled={!canImport} onClick={handleImport}>
                         {chosen.length === 1 ? 'Importar 1 item' : `Importar ${chosen.length} itens`}

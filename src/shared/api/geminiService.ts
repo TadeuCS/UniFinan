@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { AppState } from "../types";
+import { parseLocalDate, toLocalISODate } from "../lib/date";
 
 const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
 const ai = new GoogleGenAI({ apiKey: apiKey || "" });
@@ -115,15 +116,36 @@ export const extractInvoiceFromPdf = async (base64Pdf: string): Promise<InvoiceP
         [{"date": "YYYY-MM-DD", "description": "Merchant", "amount": number (positive), "categoryGuess": "string"}]
         Ignore payments, previous balance, totals, interest summaries. Return ONLY the raw JSON array.
     `;
-    const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: { parts: [{ inlineData: { mimeType: 'application/pdf', data: base64Pdf } }, { text: prompt }] }
-    });
-    const match = (response.text || '').match(/\[[\s\S]*\]/);
-    const parsed = match ? JSON.parse(match[0]) : [];
-    const items = (Array.isArray(parsed) ? parsed : []).filter(
-        (i: { description?: unknown; amount?: unknown; date?: unknown; categoryGuess?: string } | null) => i && typeof i.description === 'string' && Number(i.amount) > 0
-    ).map((i) => ({ date: String(i.date || ''), description: i.description, amount: Number(i.amount), categoryGuess: i.categoryGuess }));
+    let text = '';
+    try {
+        const response = await ai.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: { parts: [{ inlineData: { mimeType: 'application/pdf', data: base64Pdf } }, { text: prompt }] }
+        });
+        text = response.text || '';
+    } catch (error) {
+        const raw = error instanceof Error ? error.message : String(error);
+        console.error('Gemini PDF Error', error);
+        if (/429|quota|RESOURCE_EXHAUSTED/i.test(raw)) throw new Error('O serviço de leitura atingiu o limite de uso. Tente de novo em alguns minutos.');
+        if (/401|403|API key|PERMISSION_DENIED/i.test(raw)) throw new Error('A chave do serviço de leitura é inválida ou sem permissão.');
+        throw new Error('Não foi possível falar com o serviço de leitura. Verifique a conexão e tente de novo.');
+    }
+    let parsed: unknown = [];
+    try {
+        const match = text.match(/\[[\s\S]*\]/);
+        parsed = match ? JSON.parse(match[0]) : [];
+    } catch {
+        throw new Error('A resposta do serviço de leitura veio em formato inesperado. Tente de novo.');
+    }
+    const MAX_AMOUNT = 1_000_000;
+    const validDate = (d: unknown): string => {
+        const str = typeof d === 'string' ? d : '';
+        return /^\d{4}-\d{2}-\d{2}$/.test(str) && toLocalISODate(parseLocalDate(str)) === str ? str : '';
+    };
+    const items: InvoicePdfItem[] = (Array.isArray(parsed) ? parsed : [])
+        .filter((i): i is { description: string; amount: unknown; date?: unknown; categoryGuess?: string } =>
+            !!i && typeof i.description === 'string' && i.description.trim() !== '' && Number(i.amount) > 0 && Number(i.amount) <= MAX_AMOUNT)
+        .map(i => ({ date: validDate(i.date), description: i.description.trim(), amount: Math.round(Number(i.amount) * 100) / 100, categoryGuess: typeof i.categoryGuess === 'string' ? i.categoryGuess : undefined }));
     if (items.length === 0) throw new Error('Nenhum lançamento encontrado no PDF.');
     return items;
 };

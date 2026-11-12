@@ -5,7 +5,7 @@ import { Button, Icon, IconButton, Input, Modal, Select, Switch, CategorySelecto
 import { RecurrenceFrequency, TransactionType, TransactionOptions, TransactionStatus } from '@shared/types';
 import { analyzeReceiptImage } from '@shared/api/geminiService';
 import { useMoney } from '@shared/hooks';
-import { dayOf, localDateToStorageISO, toLocalISODate } from '@shared/lib/date';
+import { dayOf, localDateToStorageISO, parseLocalDate, toLocalISODate } from '@shared/lib/date';
 import { isInvoicePayment, round2 } from '@shared/lib/finance';
 
 const TYPE_TONE: Record<TransactionType, { text: string; label: string; verb: string }> = {
@@ -21,7 +21,7 @@ const FREQUENCY_HORIZON: Record<RecurrenceFrequency, string> = {
   DAILY: '30 dias', WEEKLY: '26 semanas', MONTHLY: '12 meses', YEARLY: '3 anos',
 };
 
-type FieldErrors = Partial<Record<'amount' | 'account' | 'toAccount' | 'category', string>>;
+type FieldErrors = Partial<Record<'amount' | 'account' | 'toAccount' | 'category' | 'date', string>>;
 
 export const TransactionForm: React.FC = () => {
   const navigate = useNavigate();
@@ -44,7 +44,10 @@ export const TransactionForm: React.FC = () => {
   const [isCompleted, setIsCompleted] = useState(true);
 
   const [paymentMethod, setPaymentMethod] = useState<'ACCOUNT' | 'CREDIT_CARD'>('ACCOUNT');
-  const [accountId, setAccountId] = useState(accounts[0]?.id || '');
+  // Conta pré-selecionada por ?accountId= (botões Depositar/Transferir da conta); ignora ids inexistentes
+  const paramAccountId = searchParams.get('accountId') || '';
+  const validParamAccount = accounts.some(a => a.id === paramAccountId) ? paramAccountId : '';
+  const [accountId, setAccountId] = useState(validParamAccount || accounts[0]?.id || '');
   const [creditCardId, setCreditCardId] = useState(creditCards?.[0]?.id || '');
   const [toAccountId, setToAccountId] = useState('');
 
@@ -94,8 +97,8 @@ export const TransactionForm: React.FC = () => {
 
   // Conta padrão assim que as contas chegarem (carregamento assíncrono no modo real)
   useEffect(() => {
-    if (!accountId && accounts[0]) setAccountId(accounts[0].id);
-  }, [accounts, accountId]);
+    if (!accountId && (validParamAccount || accounts[0])) setAccountId(validParamAccount || accounts[0].id);
+  }, [accounts, accountId, validParamAccount]);
 
   // Destino padrão: primeira conta diferente da origem, enquanto o usuário não escolheu
   useEffect(() => {
@@ -163,8 +166,15 @@ export const TransactionForm: React.FC = () => {
       if (!toAccountId) e.toAccount = 'Escolha a conta de destino.';
       else if (toAccountId === accountId) e.toAccount = 'O destino deve ser diferente da origem.';
     }
-    const typeCats = categories.filter(c => c.type === type);
-    if (!isEdit && type !== 'TRANSFER' && typeCats.length > 0 && !categoryId) e.category = 'Escolha uma categoria.';
+    // Categoria obrigatória (também na edição). Mantém a original só se ainda valer para o tipo
+    // (ou se for categoria de sistema, como fatura/pagamento, e o tipo não mudou).
+    if (type !== 'TRANSFER') {
+      const isValidCat = categories.some(c => c.id === categoryId && c.type === type);
+      const keepsOriginal = !!editingTx && editingTx.type === type && editingTx.categoryId === categoryId && categoryId !== '';
+      if (!isValidCat && !keepsOriginal) e.category = 'Escolha ou crie uma categoria.';
+    }
+    const realDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && toLocalISODate(parseLocalDate(date)) === date;
+    if (!realDate) e.date = 'Informe uma data válida.';
     return e;
   };
 
@@ -299,7 +309,11 @@ export const TransactionForm: React.FC = () => {
             { value: 'TRANSFER', label: 'Transferência', disabled: paymentMethod === 'CREDIT_CARD' || (lockTransfer && type !== 'TRANSFER') },
           ]}
           value={type}
-          onChange={(val) => { setType(val as TransactionType); setCategoryId(''); setErrors({}); }}
+          onChange={(val) => {
+            setType(val as TransactionType);
+            setCategoryId(prev => (categories.some(c => c.id === prev && c.type === val) ? prev : ''));
+            setErrors({});
+          }}
         />
 
         {/* Valor */}
@@ -392,11 +406,11 @@ export const TransactionForm: React.FC = () => {
                 options={[{ value: '', label: 'Escolha…' }, ...accounts.filter(a => a.id !== accountId).map(a => ({ value: a.id, label: a.name }))]}
               />
             ) : (
-              <Input label="Data" type="date" fullWidth value={date} onChange={e => setDate(e.target.value)} />
+              <Input label="Data" type="date" fullWidth value={date} error={errors.date} onChange={e => setDate(e.target.value)} />
             )}
           </div>
           {type === 'TRANSFER' && (
-            <Input label="Data" type="date" fullWidth value={date} onChange={e => setDate(e.target.value)} />
+            <Input label="Data" type="date" fullWidth value={date} error={errors.date} onChange={e => setDate(e.target.value)} />
           )}
           {accounts.length === 0 && (
             <div className="flex items-center justify-between gap-3 rounded-xl bg-warning-100 dark:bg-warning-500/15 p-3">
@@ -417,7 +431,7 @@ export const TransactionForm: React.FC = () => {
                 <p id="tx-paid-label" className="text-base font-semibold text-slate-900 dark:text-slate-100">{isCompleted ? paidLabel : 'Pendente'}</p>
                 <p className="text-sm text-slate-600 dark:text-slate-400">Desmarque para lançar como pendente</p>
               </div>
-              <Switch checked={isCompleted} onChange={setIsCompleted} />
+              <Switch checked={isCompleted} onChange={setIsCompleted} label={isCompleted ? paidLabel : 'Pendente'} />
             </div>
           )}
         </div>
@@ -432,7 +446,7 @@ export const TransactionForm: React.FC = () => {
                   {isRecurringMode ? (recurrenceType === 'INSTALLMENT' ? 'Parcelado' : 'Fixo') : 'Não repete'}
                 </p>
               </div>
-              <Switch checked={isRecurringMode} onChange={setIsRecurringMode} size="lg" />
+              <Switch checked={isRecurringMode} onChange={setIsRecurringMode} size="lg" label="Repetir lançamento" />
             </div>
 
             {isRecurringMode && (

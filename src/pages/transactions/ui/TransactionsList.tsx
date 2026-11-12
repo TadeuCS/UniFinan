@@ -117,6 +117,7 @@ export const TransactionsList: React.FC = () => {
     }, [visible]);
 
     const hasAny = transactions.length > 0;
+    const hasRange = !!startDate || !!endDate; // período De/Até substitui o seletor de mês
     const hasRefinement = activeFiltersCount > 0 || searchQuery !== '' || kind !== 'ALL';
 
     const metaOf = (tx: Transaction): string => {
@@ -143,7 +144,9 @@ export const TransactionsList: React.FC = () => {
             </div>
 
             <div className="flex items-center justify-between mb-3 min-h-11">
-                {month ? (
+                {hasRange ? (
+                    <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Período personalizado (De/Até)</p>
+                ) : month ? (
                     <>
                         <DateNavigator date={month} onChange={setMonth} format="month-year" variant="minimal" />
                         <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary-700 dark:text-primary-400" onClick={() => setMonth(null)}>Ver tudo</button>
@@ -197,11 +200,11 @@ export const TransactionsList: React.FC = () => {
             {!isTransactionsLoading && hasAny && (
                 <div className="grid grid-cols-2 gap-3 mb-4">
                     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
-                        <p className="text-xs text-slate-600 dark:text-slate-400">{month ? 'Entradas no mês' : 'Entradas'}</p>
+                        <p className="text-xs text-slate-600 dark:text-slate-400">{hasRange ? 'Entradas no período' : month ? 'Entradas no mês' : 'Entradas'}</p>
                         <p className="text-base font-semibold text-primary-700 dark:text-primary-400 tabular-nums">{money(totals.income)}</p>
                     </div>
                     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
-                        <p className="text-xs text-slate-600 dark:text-slate-400">{month ? 'Saídas no mês' : 'Saídas'}</p>
+                        <p className="text-xs text-slate-600 dark:text-slate-400">{hasRange ? 'Saídas no período' : month ? 'Saídas no mês' : 'Saídas'}</p>
                         <p className="text-base font-semibold text-slate-900 dark:text-slate-100 tabular-nums">{money(totals.expense)}</p>
                     </div>
                 </div>
