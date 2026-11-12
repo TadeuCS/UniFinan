@@ -36,7 +36,7 @@ Grade de 5 colunas (`:22-28`, `:86-127`): **Início** (`/`, ícone `dashboard`),
 Problemas:
 - Rótulos fixos em português, sem i18n (`:23-27`).
 - Se o FAB for ocultado, sobram 4 itens numa grade de 5 colunas (`:88`), deslocando o layout.
-- FAB usa `bg-primary-600` (`:95`), cor que não gera CSS no Tailwind v4 (ver README). Provável FAB sem fundo (a confirmar visualmente).
+- ~~FAB `bg-primary-600` sem CSS~~ **Corrigido no PR #1** (B18): os tokens `primary-*` agora existem em `@theme` (`src/index.css`).
 
 ### Sidebar / drawer (`Sidebar.tsx`)
 
@@ -62,7 +62,7 @@ Há **dois estados de tema independentes**:
 Consequências:
 - Os dois controles se sobrescrevem e cada ícone mostra o próprio estado, que pode divergir.
 - O `useTheme` é instanciado a cada montagem do header. Ao trocar de rota, o header desmonta e remonta; o hook relê `localStorage['theme']` e reaplica, desfazendo o tema escolhido em Configurações (a confirmar em execução).
-- Como as classes `dark:` seguem o SO (Tailwind v4 sem `@custom-variant`), alternar `.dark` muda só o fundo do `body` (CSS inline em `index.html`) e os skeletons.
+- ~~As classes `dark:` seguiam o SO~~ **Corrigido no PR #1** (`@custom-variant dark` em `src/index.css:4`): alternar `.dark` agora muda o tema de verdade. **Ainda aberto (B17):** os dois estados de tema concorrentes descritos acima.
 - `AppProvider.tsx:225-242` tem vários `console.log` de depuração do tema.
 
 ## Ocultar saldo
@@ -78,10 +78,7 @@ Ver header: o valor `isBalanceHidden` é persistido e alternável (header e `/se
 
 ## Modal genérico (`Modal.tsx`)
 
-Overlay `fixed inset-0 z-50`, cartão `max-w-sm` com título e botão X; conteúdo com `max-h-[80vh]` e rolagem. Fecha pelo X ou pelo backdrop. Problemas:
-- Sem `role="dialog"`/`aria-modal`, sem fechar com Esc e sem foco preso.
-- O botão X usa `dark:text-slate-800` (`:28`), quase invisível no escuro.
-- O botão X não tem `aria-label`.
+Overlay `fixed inset-0 z-50`, cartão `max-w-sm` com título e botão X; conteúdo com `max-h-[80vh]` e rolagem. Fecha pelo X ou pelo backdrop. **PR #1 adicionou** `role="dialog"`, `aria-modal`, `aria-label={title}` (`:23`) e `aria-label="Fechar"` no X (`:28`), e removeu o `dark:text-slate-800`. Ainda abertos: fechar com Esc e foco preso (o código atual não tem handler de teclado).
 
 ## Modal "Organizar Dashboard"
 

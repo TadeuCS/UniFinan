@@ -8,7 +8,7 @@ Visão do mês: saldo atual ou projetado, entradas e saídas, atalhos de lançam
 
 ## Elementos (ordem de cima para baixo)
 
-### Barra de período (`Dashboard.tsx:75-102`)
+### Barra de período (`DateNavigator` de `@shared/ui`, `Dashboard.tsx:70-78`)
 - Botões ‹ e › trocam o mês (`selectedDate`, estado local que volta ao mês atual ao sair da tela).
 - Rótulo "mês de ano" (`pt-BR` fixo) e selo "Mês Atual" quando aplicável.
 - Botão `tune` abre o modal **"Organizar Dashboard"** (ver [layout-global.md](layout-global.md#modal-organizar-dashboard)).
@@ -60,7 +60,7 @@ Mobile: pilha vertical. Desktop: grade de 8/12 colunas com larguras fixas por ca
 - **Saldo líquido atual** = soma de `balance` das contas `CHECKING` e `CASH` (`:11-15`). Poupança e investimento ficam de fora.
 - **Transações do mês** = data entre o dia 1 e o último dia do mês, **só em contas líquidas** (`:32-35`). Compras no cartão entram porque `accountId` = conta vinculada.
 - Realizado = status `COMPLETED`; pendente = `PENDING`. Tudo que não é `INCOME` conta como despesa, inclusive `TRANSFER` (`:41`, `:44`).
-- `totalIncome` = realizado + (pendente se projetado); `totArthurpense` (nome com erro de digitação, ver abaixo) = idem para despesas; `balanceResult` = diferença.
+- `totalIncome` = realizado + (pendente se projetado); `totalExpense` = idem para despesas; `balanceResult` = diferença.
 - `finalBalance`:
   - mês atual + projetado: `saldoLíquido + pendIncome − pendExpense`;
   - mês atual sem projetado: `saldoLíquido`;
@@ -76,12 +76,12 @@ Lê `accounts`, `transactions`, `categories`, `creditCards`, `gamification`, `se
 1. **Links de cartão quebrados:** "+ Novo" → `/add-card` (`DashboardWidgets.tsx:48`) e card → `/edit-card/:id` (`:59`). As rotas reais são `/new-credit-card` e `/edit-credit-card/:id`. Tela em branco. **Alta**.
 2. **Gastos no cartão contados várias vezes:** cada compra entra em "Saídas" (conta vinculada, `COMPLETED`). A fatura automática "Fatura X" (`PENDING`) entra de novo como pendente. Depois do pagamento, "Pagamento Fatura" e a fatura concluída entram mais duas vezes. **Alta**.
 3. Transferências e aportes em metas contam como "Saídas" (`useFinancialStats.ts:41`), e o destino nunca é creditado.
-4. `monthStats.totArthurpense` (`Dashboard.tsx:111`; definido em `useFinancialStats.ts:49,79`): erro de digitação no nome ("totalExpense" com "Arthur" colado). Hoje funciona porque o hook exporta o mesmo nome, mas confunde manutenção e buscas. **Baixa**.
+4. ~~`monthStats.totArthurpense` (erro de digitação)~~ **Corrigido no PR #1** (B33): agora `totalExpense` (`useFinancialStats.ts:49,79`; `Dashboard.tsx:89`).
 5. O olho do card de saldo é o toggle projetado/atual, enquanto o olho do header é "ocultar saldo" (que não oculta nada). Dois olhos com significados diferentes.
 6. Saldo de meses passados ignora o saldo inicial das contas (`:61-69`), então o número não é confiável.
 7. Widget Contas mostra "Outra" para Poupança, Investimento e Dinheiro (`DashboardWidgets.tsx:28`).
 8. Valores e datas com `pt-BR` fixo; textos fixos sem i18n.
 9. Widget de gamificação inacessível pelo layout padrão (`constants.ts:74`).
-10. `DateNavigator` é redeclarado dentro do render e sombreia o import de `@shared/ui` (`Dashboard.tsx:4,75`): componente recriado a cada render. **Baixa**.
-11. Contraste: rótulos "Entradas", "Saídas" e "Saldo" com `dark:text-slate-800` (`BalanceCard.tsx:30,59,73`).
+10. ~~`DateNavigator` redeclarado dentro do render~~ **Corrigido no PR #1**: usa o `DateNavigator` de `@shared/ui` (`Dashboard.tsx:70`).
+11. ~~Contraste `dark:text-slate-800` no card de saldo~~ **Corrigido no PR #1** (B34).
 12. Filtro mensal sensível a fuso: lançamentos do dia 1 podem cair no mês anterior em UTC-3 (a confirmar).

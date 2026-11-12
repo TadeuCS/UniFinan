@@ -21,7 +21,7 @@ Legenda de status: **ok** = funciona como a UI promete; **parcial** = funciona c
 | `/new-transaction` | Nova transação | `src/pages/transactions/ui/TransactionForm.tsx` | Privada; botão FAB oculto se `canManageTransactions=false` (rota não bloqueada) | parcial | [new-transaction.md](new-transaction.md) |
 | `/edit-transaction/:id` | Editar transação | `src/pages/transactions/ui/TransactionForm.tsx` | Privada | parcial | [new-transaction.md](new-transaction.md) |
 | `/import-invoice` | Importar fatura PDF | `src/pages/transactions/ui/InvoiceImport.tsx` | Privada | quebrado (usa texto mock) | [import-invoice.md](import-invoice.md) |
-| `/goals` | Sonhos & Metas | `src/pages/goals/ui/Goals.tsx` | Privada; criar meta só `role=ADMIN` | quebrado (falta import de `EmptyState`) | [goals.md](goals.md) |
+| `/goals` | Sonhos & Metas | `src/pages/goals/ui/Goals.tsx` | Privada; criar meta só `role=ADMIN` | parcial (import de `EmptyState` corrigido no PR #1; aporte não credita destino) | [goals.md](goals.md) |
 | `/gamification` | Conquistas (gamificação) | `src/pages/gamification/ui/Gamification.tsx` | Privada | parcial | [gamification.md](gamification.md) |
 | `/new-account` | Nova conta | `src/pages/accounts/ui/AccountForm.tsx` | Privada | ok | [new-account.md](new-account.md) |
 | `/edit-account/:id` | Detalhe/edição de conta + extrato | `src/pages/accounts/ui/AccountForm.tsx` | Privada | parcial | [new-account.md](new-account.md) |
@@ -95,8 +95,51 @@ Observação: as telas de gerenciamento não têm header nem nav inferior. No mo
 ## Riscos transversais já conhecidos
 
 - **Segurança — segredos no bundle:** `.env.example` define `VITE_BELVO_SECRET_ID`, `VITE_BELVO_SECRET_PASSWORD`, `VITE_STRIPE_SECRET_KEY`, `VITE_UPSTASH_REST_TOKEN`, `VITE_ONESIGNAL_API_KEY`, `VITE_OPENAI_API_KEY` e `VITE_GEMINI_API_KEY`. Todo `VITE_*` é embutido no JavaScript do cliente; `src/shared/config/env.ts:9-13` os referencia. A chave REST do OneSignal (`notificationService.ts:129`) e a da OpenAI (`openAIService.ts:22`) seriam enviadas pelo navegador. Severidade **alta** se preenchidas em produção.
-- **Tailwind v4 ignora `tailwind.config.js`:** `src/index.css` só tem `@import "tailwindcss"`, sem `@config`/`@theme`. Classes `primary-*`, `secondary-*`, `danger-*`, `success-*` não geram CSS. Efeito provável (a confirmar visualmente): botões `Button variant="primary"` (`src/shared/ui/Button.tsx:67`) e o FAB da nav inferior (`BaseLayout.tsx:95`) ficam com texto branco sem fundo.
-- **Dark mode:** sem `@custom-variant dark`, as classes `dark:` seguem `prefers-color-scheme` do SO, não a classe `.dark`. Os dois toggles de tema só afetam o CSS inline de `index.html` (`html.dark body`) e `.dark .skeleton`.
-- **Contraste no escuro:** ~23 ocorrências de `dark:text-slate-800` (texto quase preto sobre fundo escuro), p.ex. `BalanceCard.tsx:30,59,73`, `Modal.tsx:28`, `Goals.tsx:174,233,256`.
+- ~~**Tailwind v4 ignora `tailwind.config.js`**~~ **Corrigido no PR #1:** `tailwind.config.js` foi removido e `src/index.css` define os tokens `primary-*`, `success-*`, `danger-*` etc. em `@theme`.
+- ~~**Dark mode segue o SO**~~ **Corrigido no PR #1:** `src/index.css:4` declara `@custom-variant dark (&:where(.dark, .dark *))`, então `dark:` segue a classe `.dark`. **Continua aberto:** os dois estados de tema concorrentes (`ThemeToggle`/`useTheme` × `settings.theme`), ver B17.
+- ~~**Contraste no escuro (`dark:text-slate-800`)**~~ **Corrigido no PR #1:** não há mais ocorrências em `src/`.
 - **Fuso horário (a confirmar em UTC-3):** datas de formulário viram `new Date('AAAA-MM-DD').toISOString()` (meia-noite UTC). Exibidas com `toLocaleDateString()` em UTC-3, aparecem um dia antes; lançamentos do dia 1 caem no mês anterior nos filtros mensais.
 - **Modo real grava com usuário errado:** `databaseService.createAccount/createCard/createGoal/createCategory` usam `user_id = MOCK_USER.id` (`'u1'`) (`databaseService.ts:133,161,188,210`), mas `fetchAllData` filtra pelo id real do auth (`:69-78`). Contas, cartões, metas e categorias criados somem ao recarregar (ou são rejeitados por RLS — a confirmar).
+
+## Backlog de bugs
+
+IDs estáveis (`B1`…`B36`), usados nos relatórios e nos PRs. As linhas referem-se a `origin/main` após o merge do PR #1 (`41b0d1c`). Status: **aberto**, **corrigido em #1**, **em correção**.
+
+| ID | Sev. | Tela | Arquivo | Descrição | Status |
+|---|---|---|---|---|---|
+| B1 | alta | `/goals` | `src/pages/goals/ui/Goals.tsx:3,140` | `EmptyState` usado sem import; tela quebrava sem metas | corrigido em #1 |
+| B2 | alta | `/`, `/cards` | `src/widgets/DashboardWidgets.tsx:48,59`; `src/pages/settings/ui/ManagementViews.tsx:302,305` | Links para `/add-card` e `/edit-card/:id`, rotas inexistentes | aberto |
+| B3 | alta | `/accounts` | `ManagementViews.tsx:275` | "+ Nova Conta" aponta para `/add-account` (rota real `/new-account`) | aberto |
+| B4 | alta | `/new-transaction` | `src/app/providers/AppProvider.tsx:504-530` | `addTransaction` ignora `options.recurrence`; parcelado e fixo não geram lançamentos | aberto |
+| B5 | alta | `/new-transaction` | `AppProvider.tsx:537`; `TransactionForm.tsx:250` | Transferência sem campo de destino; destino nunca creditado | aberto |
+| B6 | alta | global (modo real) | `src/shared/api/databaseService.ts:133,161,188,210` | Criações com `user_id='u1'`, leitura pelo id real; dados somem | aberto |
+| B7 | alta | `/new-transaction`, `/import-invoice`, `/gamification` | `src/shared/api/geminiService.ts:4` | Lê `VITE_API_KEY`, `.env.example` define `VITE_GEMINI_API_KEY` | aberto |
+| B8 | alta | global (segurança) | `.env.example`; `src/shared/config/env.ts:9-13`; `notificationService.ts:129`; `openAIService.ts:22` | Segredos `VITE_*` (Belvo, Stripe, Upstash, OneSignal, OpenAI) no bundle | aberto |
+| B9 | alta | `/import-invoice` | `src/pages/transactions/ui/InvoiceImport.tsx:23,37,40` | PDF ignorado (texto mock), data de hoje, conta `'a1'` fixa, sem cartão | aberto |
+| B10 | alta | `/`, `/reports` | `src/shared/hooks/useFinancialStats.ts:32-46`; `AppProvider.tsx:253-330,602-621` | Cartão contado 2–3× (compra + fatura + pagamento); `TRANSFER` vira despesa | aberto |
+| B11 | alta | global (demo) | `AppProvider.tsx:411-414` | Logout no demo grava `EMPTY_STATE` e apaga os dados | aberto |
+| B12 | média | `/edit-transaction/:id` | `AppProvider.tsx:532-535` | Editar não recalcula saldo; não existe excluir transação | aberto |
+| B13 | média | `/edit-credit-card/:id` | `AppProvider.tsx:615` | Pagamento baixa pendente "Fatura" de mesmo valor (pode ser outro cartão); parcial não baixa | aberto |
+| B14 | média | `/`, `/edit-credit-card/:id` | `AppProvider.tsx:340-345` | Fatura aberta sem limite superior de data | aberto |
+| B15 | média | `/cards` | `ManagementViews.tsx:312` | "Fatura Atual" usa `currentInvoice` (sempre 0) | aberto |
+| B16 | média | header, `/settings` | `src/app/layouts/BaseLayout.tsx:56`; `ManagementViews.tsx:678` | `isBalanceHidden` não mascara nenhum valor | aberto |
+| B17 | média | header, `/settings` | `src/shared/ui/ThemeToggle.tsx`; `src/shared/hooks/useTheme.ts`; `AppProvider.tsx:221-243` | (a) `dark:` seguia o SO: **corrigido em #1** (`src/index.css:4`). (b) Dois estados de tema concorrentes: **aberto** | aberto (parte a corrigida em #1) |
+| B18 | média | global | `tailwind.config.js` (removido); `src/index.css` `@theme` | Tokens `primary-*`/`danger-*` não geravam CSS | corrigido em #1 |
+| B19 | média | `/reports` | `ManagementViews.tsx:507` | Anos fixos 2023–2025; padrão é 2026 | aberto |
+| B20 | média | `/categories`, `/budgets` | `ManagementViews.tsx:375-380`; `AppProvider.tsx:576` | Modal só com nome (toda nova vira despesa); `updateCategory` não persiste | aberto |
+| B21 | média | `/edit-credit-card/:id` | `src/pages/credit-cards/ui/CreditCardForm.tsx:379` | Barra `fixed left-0 z-50` cobre a sidebar desktop | aberto |
+| B22 | média | `/login`, `/members` | `src/pages/auth/ui/Login.tsx:53-75,223` | Convite só no `localStorage` do admin; "Link inválido" inalcançável | aberto |
+| B23 | média | `/login` | `Login.tsx:354-391` | UI imita a página de login do Google | aberto |
+| B24 | média | `/new-transaction` | `TransactionForm.tsx:61,84` | Formulário de edição resetado quando `transactions` muda; click de arquivo sem gesto | aberto |
+| B25 | média | formulários com data | `TransactionForm.tsx:120` e análogos | `new Date('AAAA-MM-DD')` = meia-noite UTC; dia anterior em UTC-3 (a confirmar) | aberto |
+| B26 | média | rotas privadas | `src/app/App.tsx:27-33` | `ProtectedRoute` ignora `isAuthLoading`; perde deep link | aberto |
+| B27 | média | `/goals` | `Goals.tsx:212` | "Dica da IA" é texto fixo e falso | aberto |
+| B28 | média | `/goals` | `AppProvider.tsx:588-598` | Aporte em meta não credita a conta destino | aberto |
+| B29 | baixa | `/edit-account/:id` | `src/pages/accounts/ui/AccountForm.tsx:307-312` | Botões Depositar/Transferir sem ação | aberto |
+| B30 | baixa | `/settings` | `ManagementViews.tsx:895` | Open Finance "Adicionar" sem `onClick`; Belvo/OneSignal/OpenAI não usados | aberto |
+| B31 | baixa | `/` | `src/shared/config/constants.ts:74` | Layout padrão sem `GAMIFICATION` e sem como adicionar | aberto |
+| B32 | baixa | `/gamification`, header | `Gamification.tsx:54`; `BaseLayout.tsx:69` | Nível, sequência e conquistas nunca atualizam; header calcula outro nível | aberto |
+| B33 | baixa | `/` | `src/shared/hooks/useFinancialStats.ts:49,79`; `Dashboard.tsx:89` | Nome `totArthurpense` (erro de digitação), renomeado para `totalExpense` | corrigido em #1 |
+| B34 | baixa | várias | `src/**/*.tsx` | ~23× `dark:text-slate-800` (texto ilegível no escuro) | corrigido em #1 |
+| B35 | baixa | `/settings` | `ManagementViews.tsx:802,925` | Dias da semana por inicial ambígua; versão v1.2.0 × 1.1.8 | aberto |
+| B36 | baixa | global | `src/lib/i18n.ts`; `src/shared/lib/i18n.ts:40` | Cópia morta do i18n; "Financial Bonding" sem tradução | aberto |

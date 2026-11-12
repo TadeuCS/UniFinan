@@ -37,9 +37,9 @@ Cadastrar objetivos financeiros, acompanhar o progresso e registrar aportes.
 
 | Estado | Comportamento |
 |---|---|
-| Vazio | **Quebra a tela**: `EmptyState` é usado (`:140`) mas não está importado (`:3-6` importam só `Icon`, `Button`, `Modal`). `ReferenceError` em execução e tela branca sem error boundary (a confirmar em runtime; o build com `tsc` também deve falhar). |
+| Vazio | `EmptyState` (`:140`) com ícone `flag`, "Nenhum sonho registrado" e CTA para admin. O import faltante foi **corrigido no PR #1** (`:3`). |
 | Carregando/erro | Não tratados. |
-| Demo | Começa sem metas, portanto cai no caso quebrado. |
+| Demo | Começa sem metas, portanto mostra o estado vazio. |
 
 ## Regras de negócio
 
@@ -53,11 +53,11 @@ Lê `goals`, `accounts`, `user`. Escreve `goals`, `transactions`, `accounts.bala
 
 ## Problemas de usabilidade e bugs suspeitos
 
-1. **Tela quebra sem metas:** falta `import { EmptyState }` (`Goals.tsx:140`). **Alta**.
+1. ~~Tela quebra sem metas (falta `import { EmptyState }`)~~ **Corrigido no PR #1** (B1).
 2. **"Dica da IA" é texto fixo:** "se você reduzir R$ 50 em "Lazer", alcançará a meta ... 1 mês antes" (`:212`), sem nenhuma chamada de IA. Informação falsa. **Média**.
 3. O aporte não credita a conta destino, apesar do aviso dizer "será transferido para sua conta de Investimento" (`:309`).
 4. Sem editar ou excluir meta, sem histórico de aportes.
 5. Sem validação de valores positivos nem de deadline no passado. O texto da simulação mostra o número cru ("R$ 150.5").
 6. Se não houver conta `CHECKING`/`CASH`, o select de origem fica vazio, mas `sourceAccountId` recebe `accounts[0]` (`:42-43`) e o envio passa com uma origem invisível.
 7. Não-admin vê "Investir", mas não "Novo Sonho": regra de permissão inconsistente.
-8. Contraste: 5× `dark:text-slate-800` (p.ex. `:174`, `:233`, `:256`).
+8. ~~Contraste: `dark:text-slate-800`~~ **Corrigido no PR #1** (B34).

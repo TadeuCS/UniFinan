@@ -48,6 +48,6 @@ Lê `transactions`, `categories`, `accounts`, `isTransactionsLoading`. Não escr
 3. Os chips de filtro ativo ignoram categoria, conta, valor, descrição e "Até" (`:113-114`), mas a contagem os inclui.
 4. Item clicável é uma `div` sem papel de botão nem foco por teclado (`:127-134`).
 5. Categoria não aparece no item da lista.
-6. Contraste baixo no escuro (4 ocorrências de `dark:text-slate-800`/`dark:placeholder:text-slate-800`, p.ex. `:155`, `:181`).
+6. ~~Contraste baixo no escuro (`dark:text-slate-800`)~~ **Corrigido no PR #1** (B34).
 7. Rótulos parcialmente fixos ("De", "Até", "Todos", "Crédito", "Todas as Contas").
 8. Datas exibidas podem aparecer 1 dia antes em UTC-3 (a confirmar).
