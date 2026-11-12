@@ -13,20 +13,23 @@ const SEED_GOAL = {
 
 test.describe('Metas / Sonhos', () => {
   test('estado vazio carrega sem quebrar a tela', async ({ page, errors }) => {
-    test.fixme(true, 'BUG-01: /goals sem metas quebra (ReferenceError: EmptyState is not defined) e a tela fica em branco');
     await go(page, '/goals');
     await expect(page.getByRole('heading', { name: 'Sonhos & Metas' })).toBeVisible();
     await expect(page.getByText('Nenhum sonho registrado')).toBeVisible();
     expect(errors).toEqual([]);
   });
 
-  test('criar meta pela UI aparece na lista e persiste', async ({ page }) => {
-    test.fixme(true, 'BUG-01: sem metas a tela quebra, entao nao ha como criar a primeira meta pela UI');
+  test('criar a primeira meta pela UI (sem seed) aparece na lista', async ({ page }) => {
     await go(page, '/goals');
     await page.getByRole('button', { name: /Novo Sonho/ }).click();
-    await page.getByPlaceholder(/./).first().fill('Casa E2E');
-    // restante do formulario depende de a tela renderizar
-    await expect(page.getByText('Casa E2E')).toBeVisible();
+    const modal = page.locator('div.fixed');
+    const inputs = modal.locator('input:visible');
+    await inputs.nth(0).fill('Casa E2E');
+    await inputs.nth(1).fill('50000');
+    await inputs.nth(2).fill('1000');
+    await inputs.nth(3).fill('2030-12-31');
+    await modal.locator('button[type="submit"]').click();
+    await expect(page.getByRole('heading', { name: 'Casa E2E' })).toBeVisible();
   });
 
   test('com meta existente a tela renderiza progresso e valores', async ({ page, errors }) => {

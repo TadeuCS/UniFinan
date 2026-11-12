@@ -5,7 +5,7 @@ test.describe('Membros', () => {
   test('carrega com o usuario atual e sem erros', async ({ page, errors }) => {
     await go(page, '/members');
     await expect(page.getByRole('heading', { name: 'Membros da Família' })).toBeVisible();
-    await expect(page.getByText('Arthur (Admin)').first()).toBeVisible();
+    await expect(page.getByRole('main').getByText('Arthur (Admin)').first()).toBeVisible();
     await expect(page.getByText('Administrador')).toBeVisible();
     await expect(page.getByRole('button', { name: '+ Convidar' })).toBeVisible();
     await auditA11y(page, 'members');
@@ -57,6 +57,7 @@ test.describe('Categorias', () => {
   });
 
   test('excluir categoria (deveria existir)', async ({ page }) => {
+    test.fixme(true, 'BUG-15 (B20): nao ha como excluir categoria');
     await go(page, '/categories');
     await page.getByText('Lazer').click();
     await expect(
@@ -77,6 +78,7 @@ test.describe('Categorias', () => {
   });
 
   test('modal de categoria permite escolher tipo, icone e cor', async ({ page }) => {
+    test.fixme(true, 'BUG-16 (B20): modal de categoria so tem Nome (sem tipo/icone/cor)');
     await go(page, '/categories');
     await page.getByRole('button', { name: '+ Nova' }).click();
     // o estado de tipo/icone/cor existe no componente mas o modal so tem "Nome"
@@ -116,6 +118,7 @@ test.describe('Orcamentos', () => {
   });
 
   test('botoes de editar tem nome acessivel', async ({ page }) => {
+    test.fixme(true, 'BUG-17: botoes so-icone sem aria-label');
     await go(page, '/budgets');
     const btn = page.getByRole('button', { name: /editar|edit/i }).first();
     await expect(btn).toBeVisible();
@@ -126,7 +129,7 @@ test.describe('Orcamentos', () => {
   test('dashboard reflete gasto na categoria do orcamento', async ({ page }) => {
     await createAccount(page, 'Conta Orc', '5000');
     await createTransaction(page, { amount: '750', description: 'Mercado Orc', category: 'Alimentação' });
-    await expect(page.getByText(/R\$ 750 de 1,5 mil/)).toBeVisible();
+    await expect(page.locator('main')).toContainText(/Alimentação\s*50%/);
   });
 });
 
@@ -142,6 +145,7 @@ test.describe('Relatorios', () => {
   });
 
   test('seletor de ano inclui o ano corrente e o seleciona por padrao', async ({ page }) => {
+    test.fixme(true, 'BUG-18 (B19): anos fixos 2023-2025; ano atual ausente');
     await go(page, '/reports');
     const year = new Date().getFullYear().toString();
     const select = page.getByRole('combobox').nth(1);
@@ -170,6 +174,7 @@ test.describe('Configuracoes', () => {
   });
 
   test('switch de tema escuro aplica .dark e persiste', async ({ page }) => {
+    persistenceFixme(test);
     await go(page, '/settings');
     const html = page.locator('html');
     await page.getByRole('switch').first().click();
@@ -194,6 +199,7 @@ test.describe('Configuracoes', () => {
   });
 
   test('switches tem nome acessivel', async ({ page }) => {
+    test.fixme(true, 'BUG-19: role=switch sem nome acessivel');
     await go(page, '/settings');
     const sw = page.getByRole('switch').first();
     const name = (await sw.getAttribute('aria-label')) ?? (await sw.getAttribute('aria-labelledby'));

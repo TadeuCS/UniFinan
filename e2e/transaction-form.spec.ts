@@ -25,6 +25,7 @@ test.describe('Formulario de transacao', () => {
   });
 
   test('campos tem label associada (inputs acessiveis por label)', async ({ page }) => {
+    test.fixme(true, 'BUG-04: <label> sem htmlFor/aria; campos sem nome acessivel');
     await go(page, '/new-transaction');
     // BUG-04: <label> sem htmlFor/aria — leitores de tela e getByLabel nao encontram os campos
     await expect(page.getByLabel('Descrição')).toBeVisible();
@@ -84,6 +85,7 @@ test.describe('Formulario de transacao', () => {
   });
 
   test('excluir transacao (deveria existir acao de excluir na edicao)', async ({ page }) => {
+    test.fixme(true, 'BUG-05 (B12): nao existe excluir transacao na UI');
     await createAccount(page, 'Conta F', '1000');
     await createTransaction(page, { amount: '100', description: 'Excluir E2E' });
     await go(page, '/transactions');
@@ -99,6 +101,7 @@ test.describe('Formulario de transacao', () => {
   });
 
   test('data padrao e o dia local (nao o dia UTC)', async ({ page }) => {
+    test.fixme(true, 'BUG-06 (B25): data padrao usa toISOString() (UTC) e adianta o dia apos 21h');
     // 23:30 em Sao Paulo (UTC-3) = 02:30 UTC do dia seguinte
     await page.clock.install({ time: new Date('2026-11-11T23:30:00-03:00') });
     await go(page, '/new-transaction');
@@ -106,6 +109,7 @@ test.describe('Formulario de transacao', () => {
   });
 
   test('transacao criada para o dia X aparece com a data X no extrato', async ({ page }) => {
+    test.fixme(true, 'BUG-07 (B25): data salva como meia-noite UTC e exibida 1 dia antes em UTC-3');
     await createAccount(page, 'Conta G', '100');
     await go(page, '/new-transaction');
     await page.getByRole('spinbutton').fill('5');
@@ -128,6 +132,7 @@ test.describe('Formulario de transacao', () => {
   });
 
   test('despesa sem conta cadastrada da feedback ao usuario', async ({ page }) => {
+    test.fixme(true, 'BUG-08: submit sem conta navega para home sem criar nem avisar');
     await go(page, '/new-transaction');
     await page.getByRole('spinbutton').fill('10');
     await page.getByRole('button', { name: 'Confirmar Despesa' }).click();

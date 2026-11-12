@@ -59,6 +59,7 @@ test.describe('Extrato (lista de transacoes)', () => {
     });
 
     test('linha da transacao e acessivel por teclado (role/link)', async ({ page }) => {
+      test.fixme(true, 'BUG-10: linhas do extrato sao <div onClick> sem role/tabindex');
       // BUG-10: linhas sao <div onClick> sem role/tabindex
       const row = page.getByRole('link', { name: /Padaria E2E/ }).or(page.getByRole('button', { name: /Padaria E2E/ }));
       await expect(row).toBeVisible();

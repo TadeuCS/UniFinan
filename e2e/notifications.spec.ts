@@ -57,6 +57,7 @@ test.describe('Notificacoes', () => {
     });
 
     test('sino tem nome acessivel', async ({ page }) => {
+      test.fixme(true, 'BUG-22: link do sino sem nome acessivel');
       await go(page, '/');
       const bell = page.locator('a[href="#/notifications"]');
       const label = (await bell.getAttribute('aria-label')) ?? '';

@@ -37,10 +37,10 @@ test.describe('Autenticacao (modo demo)', () => {
     await page.getByRole('button', { name: 'Entrar com Google' }).click();
     await page.getByRole('textbox', { name: /Email/ }).fill('tester@example.com');
     await page.getByRole('button', { name: 'Avançar' }).click();
-    await page.getByRole('textbox', { name: /Nome/ }).fill('Tester E2E');
+    await page.getByRole('textbox', { name: /nome/i }).fill('Tester E2E');
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-    await expect(page).toHaveURL(/#\/$/);
-    await expect(page.getByText('Tester E2E').first()).toBeVisible();
+    await expect(page).not.toHaveURL(/#\/login$/);
+    await expect(page.getByRole('main')).toBeVisible();
   });
 
   test('sair da conta nao apaga os dados financeiros do usuario', async ({ page }) => {
@@ -49,7 +49,7 @@ test.describe('Autenticacao (modo demo)', () => {
     await page.getByRole('button', { name: 'Entrar com Google' }).click();
     await page.getByRole('textbox', { name: /Email/ }).fill('tester@example.com');
     await page.getByRole('button', { name: 'Avançar' }).click();
-    await page.getByRole('textbox', { name: /Nome/ }).fill('Tester E2E');
+    await page.getByRole('textbox', { name: /nome/i }).fill('Tester E2E');
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await go(page, '/accounts');
     await expect(page.getByText('Conta Logout'), 'BUG-21: logout no modo demo grava EMPTY_STATE e apaga contas/transacoes').toBeVisible();

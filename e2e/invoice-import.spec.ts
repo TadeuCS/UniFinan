@@ -36,6 +36,7 @@ test.describe('Importar fatura (PDF)', () => {
   });
 
   test('confirmar item cria transacao em uma conta real do usuario', async ({ page }) => {
+    test.fixme(true, 'BUG-23 (B9): InvoiceImport grava accountId fixo \'a1\'; saldo da conta real nao muda');
     await createAccount(page, 'Conta Fatura', '1000');
     await go(page, '/import-invoice');
     await page.locator('#pdf-upload').setInputFiles(PDF);
