@@ -66,8 +66,14 @@ const mapGoalFromDB = (g: any): Goal => ({
 
 // Id do usuario autenticado (fonte unica de user_id nas gravacoes).
 const getUserId = async (): Promise<string | null> => {
-    const { data: { user } } = await supabase.auth.getUser();
-    return user?.id ?? null;
+    // getSession le a sessao em memoria/storage (sem ida ao servidor por transacao)
+    try {
+        const { data: { session } } = await supabase.auth.getSession();
+        return session?.user?.id ?? null;
+    } catch (error) {
+        console.error('DB: falha ao ler a sessao', error);
+        return null;
+    }
 };
 
 export const databaseService = {
