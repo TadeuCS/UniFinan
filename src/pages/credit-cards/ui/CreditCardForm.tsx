@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '@app/providers/AppProvider';
 import { Button, Icon, IconButton, Modal } from '@shared/ui';
 import { Transaction } from '@shared/types';
+import { invoiceCardIdOf, isInvoiceBill } from '@shared/lib/finance';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
 const CARD_COLORS = [
@@ -62,7 +63,7 @@ export const CreditCardForm: React.FC = () => {
         // Initialize payment form with CLOSED BILLS if any, otherwise 0
         // Find pending bill transactions
         const pendingBill = transactions.find(t => 
-            t.description.startsWith(`Fatura ${existingCard.name}`) && t.status === 'PENDING'
+            isInvoiceBill(t) && invoiceCardIdOf(t, creditCards) === id && t.status === 'PENDING'
         );
         
         setPayAmount(pendingBill ? pendingBill.amount.toString() : '0');

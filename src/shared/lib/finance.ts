@@ -15,7 +15,8 @@ export const isInvoiceSettlement = (t: Transaction): boolean => isInvoiceBill(t)
 /** Cartao ao qual uma fatura/pagamento pertence (campo novo, ou descricao em dados antigos). */
 export const invoiceCardIdOf = (t: Transaction, cards: CreditCard[]): string | undefined => {
   if (t.invoiceCardId) return t.invoiceCardId;
-  if (isInvoiceBill(t)) return cards.find(c => t.description.startsWith(`Fatura ${c.name}`))?.id;
+  // Sem id (dados antigos/modo real): descricao EXATA; nunca por prefixo ("Nubank" x "Nubank Black")
+  if (isInvoiceBill(t)) return cards.find(c => t.description === `Fatura ${c.name}`)?.id;
   return undefined;
 };
 
@@ -170,7 +171,7 @@ export const computeInvoiceBills = (
 
     const exists = txs.some(t =>
       isInvoiceBill(t) &&
-      (t.invoiceCardId === card.id || t.description.startsWith(`Fatura ${card.name}`)) &&
+      (t.invoiceCardId ? t.invoiceCardId === card.id : t.description === `Fatura ${card.name}`) &&
       dayOf(t.date) === dueDay
     );
     if (exists) return;
@@ -193,19 +194,26 @@ export const computeInvoiceBills = (
   return bills;
 };
 
+/** Estado anterior de uma fatura baixada por um pagamento (guardado no pagamento para poder reabrir). */
+export interface SettledBill { id: string; prevAmount: number; prevStatus: Transaction['status'] }
+
 /**
  * Pagamento de fatura: quita as faturas PENDING do cartao, da mais antiga para a mais nova.
  * Fatura totalmente coberta vira COMPLETED; a ultima, se coberta so em parte, tem o valor reduzido
- * pelo que foi pago e continua PENDING. Retorna a lista inteira de transacoes atualizada.
+ * pelo que foi pago e continua PENDING. Retorna as transacoes atualizadas e o log do que mudou.
  */
-export const settleInvoices = (txs: Transaction[], cards: CreditCard[], cardId: string, amount: number): Transaction[] => {
+export const settleInvoices = (
+  txs: Transaction[], cards: CreditCard[], cardId: string, amount: number
+): { transactions: Transaction[]; settled: SettledBill[] } => {
   const pending = txs
     .filter(t => isInvoiceBill(t) && t.status === 'PENDING' && invoiceCardIdOf(t, cards) === cardId)
     .sort((a, b) => dayOf(a.date).localeCompare(dayOf(b.date)));
   let remaining = round2(amount);
   const patch = new Map<string, Transaction>();
+  const settled: SettledBill[] = [];
   for (const bill of pending) {
     if (remaining <= 0) break;
+    settled.push({ id: bill.id, prevAmount: bill.amount, prevStatus: bill.status });
     if (remaining >= bill.amount) {
       patch.set(bill.id, { ...bill, status: 'COMPLETED', invoiceCardId: cardId });
       remaining = round2(remaining - bill.amount);
@@ -214,7 +222,26 @@ export const settleInvoices = (txs: Transaction[], cards: CreditCard[], cardId: 
       remaining = 0;
     }
   }
-  return txs.map(t => patch.get(t.id) ?? t);
+  return { transactions: txs.map(t => patch.get(t.id) ?? t), settled };
+};
+
+/** Desfaz `settleInvoices` usando o log guardado no pagamento (excluir/reverter pagamento reabre as faturas). */
+export const reopenInvoices = (txs: Transaction[], settled: SettledBill[] | undefined): Transaction[] => {
+  if (!settled || settled.length === 0) return txs;
+  const byId = new Map(settled.map(s => [s.id, s]));
+  return txs.map(t => {
+    const s = byId.get(t.id);
+    return s ? { ...t, amount: s.prevAmount, status: s.prevStatus } : t;
+  });
+};
+
+/** Variacao do currentAmount de metas ao trocar `old` por `next` (aporte = goalId + COMPLETED). */
+export const goalDeltas = (old: Transaction | null, next: Transaction | null): Map<string, number> => {
+  const counted = (t: Transaction | null) => (t && t.goalId && t.status === 'COMPLETED' ? t.amount : 0);
+  const out = new Map<string, number>();
+  if (old?.goalId) out.set(old.goalId, (out.get(old.goalId) || 0) - counted(old));
+  if (next?.goalId) out.set(next.goalId, (out.get(next.goalId) || 0) + counted(next));
+  return out;
 };
 
 // --- Gamificacao ---------------------------------------------------------------------------
