@@ -3,10 +3,13 @@ import { useApp } from '@app/providers/AppProvider';
 import { useMoney, useFinancialStats } from '@shared/hooks';
 import { Icon, IconButton, DateNavigator } from '@shared/ui';
 import { Category } from '@shared/types';
+import { DEFAULT_CATEGORIES } from '@shared/config/constants';
 import { PageHeader, CARD_CLASS } from './PageHeader';
 
 export const BudgetsView: React.FC = () => {
-  const { categories, updateCategory } = useApp();
+  const { categories, updateCategory, isDemoMode } = useApp();
+  // No modo real as categorias padrao existem so em memoria: o limite nao seria gravado
+  const isBuiltIn = (id: string) => !isDemoMode && DEFAULT_CATEGORIES.some(d => d.id === id);
   const { money } = useMoney();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const { budgetsData, pieData } = useFinancialStats(selectedDate, false);
@@ -88,7 +91,7 @@ export const BudgetsView: React.FC = () => {
                       <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">{b.name}</p>
                       <p className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">{money(b.spent)} gasto · Limite {money(b.limit)}</p>
                     </div>
-                    {editingId !== b.id && <IconButton icon="edit" variant="ghost" label={`Editar limite de ${b.name}`} onClick={() => startEdit(cat)} />}
+                    {editingId !== b.id && !isBuiltIn(b.id) && <IconButton icon="edit" variant="ghost" label={`Editar limite de ${b.name}`} onClick={() => startEdit(cat)} />}
                   </div>
                   <div
                     className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 mt-3 overflow-hidden"
@@ -122,7 +125,10 @@ export const BudgetsView: React.FC = () => {
                     <p className="font-medium text-slate-900 dark:text-slate-100 truncate">{cat.name}</p>
                     <p className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">{money(spentByName.get(cat.name) || 0)} gastos</p>
                   </div>
-                  {editingId !== cat.id && (
+                  {editingId !== cat.id && isBuiltIn(cat.id) && (
+                    <span className="text-xs text-slate-600 dark:text-slate-400">Categoria padrão</span>
+                  )}
+                  {editingId !== cat.id && !isBuiltIn(cat.id) && (
                     <button
                       onClick={() => startEdit(cat)}
                       aria-label={`Definir limite de ${cat.name}`}

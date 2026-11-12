@@ -86,7 +86,8 @@ interface AppContextType extends AppState {
   payCreditCardInvoice: (cardId: string, accountId: string, amount: number, date: string) => void;
   addCategory: (category: Omit<Category, 'id'>) => void;
   updateCategory: (category: Category) => void;
-  deleteCategory: (categoryId: string) => void;
+  /** Resolve false se nao conseguiu excluir (o estado local e revertido). */
+  deleteCategory: (categoryId: string) => Promise<boolean>;
   updateAccount: (account: Account) => void;
   setSuggestedReward: (reward: string) => void;
   refreshData: () => void;
@@ -683,10 +684,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       if (!IS_DEMO_MODE) databaseService.createCategory(newCat);
   };
 
-  /** Remove a categoria; a UI so oferece quando nenhum lancamento a usa. */
-  const deleteCategory = (id: string) => {
+  /** Remove a categoria; a UI so oferece quando nenhum lancamento a usa. No modo real reverte se o banco recusar. */
+  const deleteCategory = async (id: string): Promise<boolean> => {
+      const removed = stateRef.current.categories.find(cat => cat.id === id);
+      if (!removed) return false;
       update(p => ({ ...p, categories: p.categories.filter(cat => cat.id !== id) }));
-      if (!IS_DEMO_MODE) databaseService.deleteCategory(id);
+      if (IS_DEMO_MODE) return true;
+      const ok = await databaseService.deleteCategory(id);
+      if (!ok) update(p => ({ ...p, categories: p.categories.some(cat => cat.id === id) ? p.categories : [...p.categories, removed] }));
+      return ok;
   };
 
   const generateInviteLink = () => "https://unifinan.app/invite";

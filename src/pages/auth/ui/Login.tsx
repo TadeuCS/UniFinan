@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useApp } from '@app/providers/AppProvider';
 import { Icon, Button, IconButton, Input } from '@shared/ui';
@@ -43,6 +43,8 @@ export const Login: React.FC = () => {
   const [savedAccounts, setSavedAccounts] = useState<User[]>([]);
   const [newEmail, setNewEmail] = useState('');
   const [newName, setNewName] = useState('');
+  // true depois de confirmar o convite: activateMember apaga o token e o efeito abaixo nao deve reavaliar
+  const activating = useRef(false);
 
   // Perfis salvos (demo)
   useEffect(() => {
@@ -56,7 +58,7 @@ export const Login: React.FC = () => {
   // Convite: qualquer link com ?invite= abre a tela de convite; se nao for encontrado, mostra "Link invalido" (B22)
   const inviteToken = searchParams.get('invite');
   useEffect(() => {
-    if (!inviteToken) return;
+    if (!inviteToken || activating.current) return;
     const member = familyMembers.find(m => m.inviteToken === inviteToken);
     if (member && member.status === 'PENDING') {
       setInvitedUser(member);
@@ -97,6 +99,7 @@ export const Login: React.FC = () => {
       return;
     }
     setInviteError('');
+    activating.current = true;
     activateMember(invitedUser.id);
     executeDemoLogin({ ...invitedUser, status: 'ACTIVE' });
   };
@@ -281,13 +284,19 @@ export const Login: React.FC = () => {
 
               {inviteStatus === 'EXPIRED' && (
                 <div className="bg-danger-50 dark:bg-danger-500/15 p-3 rounded-xl space-y-2">
-                  <p className="text-sm font-semibold text-danger-700 dark:text-danger-400">Convite expirado. Digite o código de segurança de 6 dígitos.</p>
-                  <Input label="Código de segurança" fullWidth inputMode="numeric" maxLength={6} value={accessCodeInput} onChange={e => setAccessCodeInput(e.target.value)} required />
+                  {invitedUser?.accessCode ? (
+                    <>
+                      <p className="text-sm font-semibold text-danger-700 dark:text-danger-400">Convite expirado. Digite o código de segurança de 6 dígitos.</p>
+                      <Input label="Código de segurança" fullWidth inputMode="numeric" maxLength={6} value={accessCodeInput} onChange={e => setAccessCodeInput(e.target.value)} required />
+                    </>
+                  ) : (
+                    <p className="text-sm font-semibold text-danger-700 dark:text-danger-400">Convite expirado. Peça um novo link a quem convidou você.</p>
+                  )}
                 </div>
               )}
 
               <Input label="Confirme seu e-mail" type="email" fullWidth value={newEmail} onChange={e => setNewEmail(e.target.value)} required error={inviteError || undefined} />
-              <Button type="submit" fullWidth>Entrar na família</Button>
+              <Button type="submit" fullWidth disabled={inviteStatus === 'EXPIRED' && !invitedUser?.accessCode}>Entrar na família</Button>
             </form>
           )}
         </div>

@@ -257,8 +257,12 @@ export const databaseService = {
       if (error) console.error("DB Update Category Error", error);
   },
 
-  async deleteCategory(id: string) {
-      const { error } = await supabase.from('categories').delete().eq('id', id);
-      if (error) console.error("DB Delete Category Error", error);
+  /** Devolve true so se uma linha do proprio usuario foi removida (categoria padrao/inexistente => false). */
+  async deleteCategory(id: string): Promise<boolean> {
+      const userId = await getUserId();
+      if (!userId) return false;
+      const { data, error } = await supabase.from('categories').delete().eq('id', id).eq('user_id', userId).select('id');
+      if (error) { console.error("DB Delete Category Error", error); return false; }
+      return (data || []).length > 0;
   }
 };

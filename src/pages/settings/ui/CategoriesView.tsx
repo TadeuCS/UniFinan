@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useApp } from '@app/providers/AppProvider';
 import { Icon, Button, IconButton, Input, Modal, SegmentedControl, EmptyState } from '@shared/ui';
 import { Category } from '@shared/types';
+import { DEFAULT_CATEGORIES } from '@shared/config/constants';
 import { PageHeader, CARD_CLASS } from './PageHeader';
 
 const AVAILABLE_ICONS = ['restaurant', 'home', 'directions_car', 'attractions', 'payments', 'trending_up', 'shopping_bag', 'medical_services', 'school', 'pets', 'fitness_center', 'work', 'savings', 'flight', 'build', 'child_care', 'local_bar', 'movie', 'sports_esports', 'wifi', 'local_grocery_store', 'coffee', 'local_laundry_service', 'redeem'];
@@ -23,7 +24,8 @@ const AVAILABLE_COLORS = [
 type CatType = 'EXPENSE' | 'INCOME';
 
 export const CategoriesView: React.FC = () => {
-  const { categories, transactions, addCategory, updateCategory, deleteCategory } = useApp();
+  const { categories, transactions, addCategory, updateCategory, deleteCategory, isDemoMode } = useApp();
+  const [deleteError, setDeleteError] = useState('');
   const [tab, setTab] = useState<CatType>('EXPENSE');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editing, setEditing] = useState<Category | null>(null);
@@ -70,9 +72,15 @@ export const CategoriesView: React.FC = () => {
     setIsModalOpen(false);
   };
 
-  const confirmDelete = () => {
-    if (toDelete) deleteCategory(toDelete.id);
+  // No modo real as categorias padrao existem so em memoria: nao ha o que excluir no banco
+  const isBuiltIn = (id: string) => !isDemoMode && DEFAULT_CATEGORIES.some(d => d.id === id);
+
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    const target = toDelete;
     setToDelete(null);
+    const ok = await deleteCategory(target.id);
+    setDeleteError(ok ? '' : `Não foi possível excluir “${target.name}”. Categorias padrão não podem ser excluídas; tente de novo se o problema persistir.`);
   };
 
   const deleteUses = toDelete ? usage.get(toDelete.id) || 0 : 0;
@@ -95,6 +103,8 @@ export const CategoriesView: React.FC = () => {
         ))}
       </div>
 
+      {deleteError && <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{deleteError}</p>}
+
       {list.length === 0 ? (
         <div className={CARD_CLASS}>
           <EmptyState
@@ -116,7 +126,9 @@ export const CategoriesView: React.FC = () => {
                   <p className="text-xs text-slate-600 dark:text-slate-400">{uses === 0 ? 'Sem lançamentos' : `${uses} ${uses === 1 ? 'lançamento' : 'lançamentos'}`}</p>
                 </div>
                 <IconButton icon="edit" variant="ghost" label={`Editar categoria ${cat.name}`} onClick={() => openEdit(cat)} />
-                <IconButton icon="delete" variant="ghost" label={`Excluir categoria ${cat.name}`} onClick={() => setToDelete(cat)} />
+                {isBuiltIn(cat.id)
+                  ? <IconButton icon="lock" variant="ghost" label={`${cat.name} é categoria padrão e não pode ser excluída`} disabled />
+                  : <IconButton icon="delete" variant="ghost" label={`Excluir categoria ${cat.name}`} onClick={() => { setDeleteError(''); setToDelete(cat); }} />}
               </li>
             );
           })}
