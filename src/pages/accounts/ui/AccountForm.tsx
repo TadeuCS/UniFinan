@@ -1,389 +1,364 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '@app/providers/AppProvider';
-import { Button } from '@shared/ui';
-import { Icon } from '@shared/ui';
+import { Button, Icon, IconButton, Input, Modal, Card, Badge, EmptyState } from '@shared/ui';
+import { useMoney } from '@shared/hooks/useMoney';
 import { Account, Transaction } from '@shared/types';
 import { BANK_PROVIDERS } from '@shared/config';
+import { isInvoiceBill, round2 } from '@shared/lib/finance';
+import { dayOf, localDateToStorageISO, parseLocalDate, toLocalISODate } from '@shared/lib/date';
+
+const ACCOUNT_TYPES: { value: Account['type']; label: string; icon: string }[] = [
+  { value: 'CHECKING', label: 'Corrente', icon: 'account_balance' },
+  { value: 'SAVINGS', label: 'Poupança', icon: 'savings' },
+  { value: 'INVESTMENT', label: 'Investimento', icon: 'trending_up' },
+  { value: 'CASH', label: 'Dinheiro', icon: 'wallet' },
+];
+
+const TYPE_LABEL: Record<Account['type'], string> = {
+  CHECKING: 'Conta corrente',
+  SAVINGS: 'Poupança',
+  INVESTMENT: 'Investimento',
+  CASH: 'Dinheiro',
+};
 
 export const AccountForm: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
-  const { addAccount, updateAccount, removeAccount, accounts, transactions } = useApp();
-  
+  const { addAccount, updateAccount, removeAccount, addTransaction, accounts, transactions } = useApp();
+  const { money } = useMoney();
+
+  const existing = id ? accounts.find(a => a.id === id) : undefined;
+
   const [name, setName] = useState('');
   const [balance, setBalance] = useState('');
   const [type, setType] = useState<Account['type']>('CHECKING');
   const [bankProvider, setBankProvider] = useState<string | undefined>(undefined);
-  const [showEditForm, setShowEditForm] = useState(!id); // Hide form by default if viewing existing account
+  const [showEditForm, setShowEditForm] = useState(!id);
   const [searchTerm, setSearchTerm] = useState('');
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [error, setError] = useState('');
 
-  // Load existing data if editing
+  // Carrega a conta ao abrir/trocar de id (nao sobrescreve o que o usuario digita quando `accounts` muda)
   useEffect(() => {
-    if (id) {
-      const existingAccount = accounts.find(acc => acc.id === id);
-      if (existingAccount) {
-        setName(existingAccount.name);
-        setBalance(existingAccount.balance.toString());
-        setType(existingAccount.type);
-        setBankProvider(existingAccount.bankProvider);
-      } else {
-        navigate('/');
-      }
+    if (!id) return;
+    const acc = accounts.find(a => a.id === id);
+    if (acc) {
+      setName(acc.name);
+      setBalance(acc.balance.toString());
+      setType(acc.type);
+      setBankProvider(acc.bankProvider);
     }
-  }, [id, accounts, navigate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   useEffect(() => {
-    if (type === 'CASH') {
-      setBankProvider(undefined);
-    }
-  }, [type]);
+    if (id && !existing) navigate('/accounts');
+  }, [id, existing, navigate]);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name || !balance) return;
-
-    if (id) {
-      updateAccount({
-        id,
-        name,
-        balance: parseFloat(balance),
-        type,
-        bankProvider
-      });
-      setShowEditForm(false);
-    } else {
-      addAccount({
-        name,
-        balance: parseFloat(balance),
-        type,
-        bankProvider
-      });
-      navigate('/');
-    }
-  };
-
-  const handleDelete = () => {
-      if (!id) return;
-      if (window.confirm("Tem certeza que deseja excluir esta conta? \n\nAtenção: Todas as transações vinculadas a ela também serão apagadas permanentemente.")) {
-          removeAccount(id);
-          navigate('/accounts');
-      }
+  const handlePickType = (value: Account['type']) => {
+    setType(value);
+    if (value === 'CASH') setBankProvider(undefined);
   };
 
   const handleBankSelect = (bankId: string, bankName: string) => {
     setBankProvider(bankId);
     const isGenericOrEmpty = !name || BANK_PROVIDERS.some(b => b.name === name);
-    if (!id && isGenericOrEmpty) {
-      setName(bankName);
+    if (!id && isGenericOrEmpty) setName(bankName);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const value = parseFloat(balance);
+    if (!name.trim()) {
+      setError('Informe o nome da conta.');
+      return;
+    }
+    if (Number.isNaN(value)) {
+      setError(id ? 'Informe o saldo atual.' : 'Informe o saldo inicial.');
+      return;
+    }
+    setError('');
+
+    if (id && existing) {
+      // O saldo so muda por lancamento: atualiza os dados mantendo o saldo e lanca a diferenca como ajuste
+      updateAccount({ ...existing, name: name.trim(), type, bankProvider });
+      const diff = round2(value - existing.balance);
+      if (diff !== 0) {
+        addTransaction({
+          description: 'Ajuste de saldo',
+          amount: Math.abs(diff),
+          type: diff > 0 ? 'INCOME' : 'EXPENSE',
+          categoryId: 'adj',
+          accountId: id,
+          date: localDateToStorageISO(toLocalISODate()),
+        });
+      }
+      setShowEditForm(false);
+    } else {
+      addAccount({ name: name.trim(), balance: value, type, bankProvider });
+      navigate('/accounts');
     }
   };
 
-  const accountTypes: { value: Account['type']; label: string; icon: string; description: string }[] = [
-    { value: 'CHECKING', label: 'Conta Corrente', icon: 'credit_card', description: 'Dia a dia' },
-    { value: 'SAVINGS', label: 'Poupança', icon: 'savings', description: 'Reservas' },
-    { value: 'INVESTMENT', label: 'Investimentos', icon: 'trending_up', description: 'Longo prazo' },
-    { value: 'CASH', label: 'Dinheiro', icon: 'wallet', description: 'Carteira' },
-  ];
-
-  // --- STATEMENT LOGIC ---
-  const accountHistory = useMemo(() => {
+  const accountTxs = useMemo(() => {
     if (!id) return [];
-    let filtered = transactions.filter(t => t.accountId === id);
-    
-    if (searchTerm) {
-        const query = searchTerm.toLowerCase();
-        filtered = filtered.filter(t => 
-            t.description.toLowerCase().includes(query) || 
-            t.amount.toString().includes(query)
-        );
-    }
+    return transactions.filter(t => (t.accountId === id || t.toAccountId === id) && !t.creditCardId && !isInvoiceBill(t));
+  }, [id, transactions]);
 
-    return filtered.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [id, transactions, searchTerm]);
+  const linkedCount = useMemo(() => (id ? transactions.filter(t => t.accountId === id).length : 0), [id, transactions]);
+
+  const handleDelete = () => {
+    if (!id) return;
+    removeAccount(id);
+    setIsDeleteOpen(false);
+    navigate('/accounts');
+  };
+
+  // Sinal e rotulo vistos desta conta
+  const getStyle = (t: Transaction) => {
+    const incoming = t.type === 'INCOME' || (t.type === 'TRANSFER' && t.toAccountId === id && t.accountId !== id);
+    if (t.type === 'TRANSFER') {
+      return incoming
+        ? { icon: 'sync_alt', iconBox: 'bg-primary-100 text-primary-800 dark:bg-primary-500/15 dark:text-primary-400', value: 'text-primary-700 dark:text-primary-400', sign: '+', label: 'Transferência recebida' }
+        : { icon: 'sync_alt', iconBox: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300', value: 'text-slate-900 dark:text-slate-100', sign: '−', label: 'Transferência enviada' };
+    }
+    if (incoming) {
+      return { icon: 'south_west', iconBox: 'bg-primary-100 text-primary-800 dark:bg-primary-500/15 dark:text-primary-400', value: 'text-primary-700 dark:text-primary-400', sign: '+', label: 'Entrada' };
+    }
+    return { icon: 'north_east', iconBox: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300', value: 'text-slate-900 dark:text-slate-100', sign: '−', label: 'Saída' };
+  };
 
   const groupedHistory = useMemo(() => {
-    const groups: Record<string, Transaction[]> = {};
-    const today = new Date().toISOString().split('T')[0];
-    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-
-    accountHistory.forEach(t => {
-        const dateKey = t.date.split('T')[0];
-        if (!groups[dateKey]) groups[dateKey] = [];
-        groups[dateKey].push(t);
+    const query = searchTerm.trim().toLowerCase();
+    const filtered = accountTxs
+      .filter(t => !query || t.description.toLowerCase().includes(query) || t.amount.toString().includes(query))
+      .sort((a, b) => (dayOf(b.date) === dayOf(a.date) ? new Date(b.date).getTime() - new Date(a.date).getTime() : dayOf(b.date).localeCompare(dayOf(a.date))));
+    const groups = new Map<string, Transaction[]>();
+    filtered.forEach(t => {
+      const key = dayOf(t.date);
+      groups.set(key, [...(groups.get(key) ?? []), t]);
     });
+    const today = toLocalISODate();
+    const yesterday = toLocalISODate(new Date(Date.now() - 86400000));
+    return Array.from(groups.entries()).map(([date, txs]) => ({
+      date,
+      txs,
+      label: date === today ? 'Hoje' : date === yesterday ? 'Ontem' : parseLocalDate(date).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }),
+    }));
+  }, [accountTxs, searchTerm]);
 
-    return Object.entries(groups).map(([date, txs]) => {
-        let label = new Date(date + 'T12:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
-        if (date === today) label = 'Hoje';
-        if (date === yesterday) label = 'Ontem';
-        return { date, label, txs };
-    });
-  }, [accountHistory]);
-
-  const getTransactionStyle = (t: Transaction) => {
-      const isRefund = t.description.toLowerCase().includes('estorno') || 
-                       t.description.toLowerCase().includes('reembolso') || 
-                       t.description.toLowerCase().includes('cancelamento');
-
-      if (isRefund) {
-          return {
-              icon: 'replay',
-              colorClass: 'text-amber-600 dark:text-amber-400',
-              bgClass: 'bg-amber-100 dark:bg-amber-900/30',
-              label: 'Estorno/Cancelamento',
-              sign: '+'
-          };
-      }
-
-      if (t.type === 'INCOME') {
-          return {
-              icon: 'arrow_downward',
-              colorClass: 'text-emerald-600 dark:text-emerald-400',
-              bgClass: 'bg-emerald-100 dark:bg-emerald-900/30',
-              label: 'Crédito',
-              sign: '+'
-          };
-      }
-
-      if (t.type === 'EXPENSE') {
-          return {
-              icon: 'arrow_upward',
-              colorClass: 'text-slate-900 dark:text-white',
-              bgClass: 'bg-slate-100 dark:bg-slate-700',
-              label: 'Débito',
-              sign: '-'
-          };
-      }
-
-      return {
-          icon: 'sync_alt',
-          colorClass: 'text-blue-600 dark:text-blue-400',
-          bgClass: 'bg-blue-100 dark:bg-blue-900/30',
-          label: 'Transferência',
-          sign: ''
-      };
-  };
+  const bank = BANK_PROVIDERS.find(b => b.id === (existing?.bankProvider ?? bankProvider));
 
   return (
-    <div className="pb-20 animate-fade-in">
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-4">
-            <button onClick={() => navigate('/')} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-              <Icon name="arrow_back" className="text-slate-800 dark:text-slate-200" />
-            </button>
-            <h2 className="text-xl font-bold text-slate-800 dark:text-white">{id ? name : 'Nova Conta'}</h2>
-        </div>
-        {id && (
-            <button 
-                onClick={() => setShowEditForm(!showEditForm)} 
-                className={`p-2 rounded-xl transition-colors ${showEditForm ? 'bg-slate-200 text-slate-800' : 'bg-slate-50 text-slate-800 hover:text-slate-800'}`}
-            >
-                <Icon name={showEditForm ? "close" : "edit"} size={20} />
-            </button>
+    <div className="pb-24 animate-fade-in">
+      <div className="flex items-center gap-2 mb-4">
+        <IconButton icon="arrow_back" variant="ghost" label="Voltar para contas" onClick={() => navigate('/accounts')} />
+        {id && bank && (
+          <div aria-hidden="true" className={`size-8 rounded-full flex items-center justify-center text-xs font-bold ${bank.color}`}>{bank.letter}</div>
+        )}
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex-1 truncate">
+          {id ? (showEditForm ? 'Editar conta' : existing?.name ?? '') : 'Nova conta'}
+        </h2>
+        {id && showEditForm && (
+          <IconButton icon="close" variant="ghost" label="Cancelar edição" onClick={() => { setShowEditForm(false); if (existing) { setName(existing.name); setBalance(existing.balance.toString()); setType(existing.type); setBankProvider(existing.bankProvider); setError(''); } }} />
         )}
       </div>
 
-      {/* --- FORM SECTION (Collapsible if ID exists) --- */}
+      {/* FORMULARIO */}
       {showEditForm && (
-        <form onSubmit={handleSubmit} className="space-y-6 bg-white dark:bg-slate-800 p-6 rounded-3xl border border-slate-100 dark:border-slate-700 shadow-sm mb-8 animate-slide-down">
-            {/* ... Form fields remain same, just wrapped ... */}
-            <div>
-            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-3 pl-2">Tipo de Conta</label>
-            <div className="grid grid-cols-2 gap-3">
-                {accountTypes.map((accType) => (
+        <form onSubmit={handleSubmit} noValidate className="space-y-5 animate-slide-down">
+          <fieldset>
+            <legend className="text-sm font-medium text-slate-900 dark:text-slate-100 mb-2">Tipo de conta</legend>
+            <div role="radiogroup" aria-label="Tipo de conta" className="grid grid-cols-2 gap-2">
+              {ACCOUNT_TYPES.map(t => (
                 <button
-                    key={accType.value}
-                    type="button"
-                    onClick={() => setType(accType.value)}
-                    className={`relative p-4 rounded-2xl flex flex-col items-center justify-center gap-2 border-2 transition-all duration-200 ${
-                    type === accType.value 
-                        ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 shadow-lg shadow-primary-500/10 scale-[1.02]' 
-                        : 'border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-400 hover:border-slate-200 dark:hover:border-slate-600'
-                    }`}
+                  key={t.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={type === t.value}
+                  onClick={() => handlePickType(t.value)}
+                  className={`min-h-13 rounded-xl px-3.5 flex items-center gap-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                    type === t.value
+                      ? 'border-2 border-primary-700 bg-primary-50 text-primary-800 dark:border-primary-500 dark:bg-primary-500/15 dark:text-primary-400'
+                      : 'border border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                  }`}
                 >
-                    <div className={`w-12 h-12 rounded-full flex items-center justify-center transition-colors mb-1 ${
-                        type === accType.value ? 'bg-primary-100 text-primary-600' : 'bg-slate-50 dark:bg-slate-700 text-slate-300'
-                    }`}>
-                        <Icon name={accType.icon} size={28} filled={type === accType.value} />
-                    </div>
-                    <div className="text-center">
-                        <span className={`block text-sm font-bold ${type === accType.value ? 'text-primary-900 dark:text-primary-300' : 'text-slate-800 dark:text-slate-200'}`}>{accType.label}</span>
-                        <span className="text-xs opacity-70 font-medium">{accType.description}</span>
-                    </div>
-
-                    {type === accType.value && (
-                        <div className="absolute top-3 right-3 text-primary-500 animate-scale-in">
-                            <Icon name="check_circle" size={20} filled />
-                        </div>
-                    )}
+                  <Icon name={t.icon} size={22} />{t.label}
                 </button>
-                ))}
+              ))}
             </div>
-            </div>
+          </fieldset>
 
-            {type !== 'CASH' && (
-            <div className="animate-fade-in">
-                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-3 pl-2">Selecione o Banco</label>
-                <div className="grid grid-cols-3 gap-3">
-                {BANK_PROVIDERS.map(bank => (
-                    <button
-                    key={bank.id}
+          {type !== 'CASH' && (
+            <fieldset>
+              <legend className="text-sm font-medium text-slate-900 dark:text-slate-100 mb-2">Banco</legend>
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                {BANK_PROVIDERS.map(b => (
+                  <button
+                    key={b.id}
                     type="button"
-                    onClick={() => handleBankSelect(bank.id, bank.name)}
-                    className={`flex flex-col items-center gap-2 p-3 rounded-2xl border-2 transition-all ${
-                        bankProvider === bank.id 
-                        ? 'border-slate-800 dark:border-white bg-slate-50 dark:bg-slate-700 opacity-100 shadow-sm'
-                        : 'border-transparent hover:bg-slate-50 dark:hover:bg-slate-700 opacity-60 hover:opacity-100'
+                    aria-pressed={bankProvider === b.id}
+                    onClick={() => handleBankSelect(b.id, b.name)}
+                    className={`min-h-18 rounded-xl flex flex-col items-center justify-center gap-1 p-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                      bankProvider === b.id
+                        ? 'border-2 border-primary-700 bg-primary-50 dark:border-primary-500 dark:bg-primary-500/15'
+                        : 'border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'
                     }`}
-                    >
-                    <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-xl shadow-sm ${bank.color} ${bankProvider === bank.id ? 'ring-2 ring-offset-2 ring-slate-800 dark:ring-slate-300' : ''}`}>
-                        {bank.letter}
-                    </div>
-                    <span className={`text-xs font-bold text-center leading-tight ${bankProvider === bank.id ? 'text-slate-800 dark:text-white' : 'text-slate-800 dark:text-slate-200'}`}>{bank.name}</span>
-                    </button>
+                  >
+                    <span aria-hidden="true" className={`size-8 rounded-full flex items-center justify-center text-xs font-bold ${b.color}`}>{b.letter}</span>
+                    <span className="text-xs font-medium text-slate-900 dark:text-slate-100">{b.name}</span>
+                  </button>
                 ))}
-                </div>
-            </div>
-            )}
+              </div>
+            </fieldset>
+          )}
 
-            <div>
-            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2 pl-2">Nome Personalizado</label>
-            <input 
-                type="text" 
-                value={name}
-                onChange={e => setName(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-2xl py-4 px-4 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500 transition-all placeholder:text-slate-300"
-                placeholder="Ex: Nubank Salário, Itaú Poupança..."
-                required
+          <div className="space-y-1.5">
+            <Input fullWidth label="Nome da conta" value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Nubank Salário" />
+            <p className="text-xs text-slate-600 dark:text-slate-400">Como aparece nas listas.</p>
+          </div>
+
+          <div className="space-y-1.5">
+            <Input
+              fullWidth
+              label={id ? 'Saldo atual (R$)' : 'Saldo inicial (R$)'}
+              type="number"
+              inputMode="decimal"
+              step="0.01"
+              value={balance}
+              onChange={e => setBalance(e.target.value)}
+              placeholder="0,00"
+              className="tabular-nums"
             />
-            </div>
+            {id ? (
+              <p role="note" className="flex gap-2 rounded-xl bg-warning-100 dark:bg-warning-500/15 p-3 text-sm text-warning-800 dark:text-warning-300">
+                <Icon name="info" size={20} className="shrink-0" />
+                <span>Alterar o saldo cria um lançamento de <strong>Ajuste de saldo</strong> com a diferença, para o extrato continuar batendo.</span>
+              </p>
+            ) : (
+              <p className="text-xs text-slate-600 dark:text-slate-400">Quanto há na conta hoje. Pode ser negativo.</p>
+            )}
+          </div>
 
-            <div>
-            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2 pl-2">Saldo Atual</label>
-            <div className="relative group">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold group-focus-within:text-primary-500 transition-colors">R$</span>
-                <input 
-                type="number" 
-                step="0.01"
-                value={balance}
-                onChange={e => setBalance(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-2xl py-4 pl-12 pr-4 text-xl font-bold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all placeholder:text-slate-300"
-                placeholder="0,00"
-                required
-                />
-            </div>
-            </div>
+          {error && (
+            <p role="alert" className="flex items-center gap-1 text-sm text-danger-700 dark:text-danger-400">
+              <Icon name="error" size={16} />{error}
+            </p>
+          )}
 
-            <div className="flex flex-col gap-3 mt-8">
-                <Button type="submit" fullWidth className="bg-slate-900 text-white shadow-xl shadow-slate-900/20 active:scale-95 transition-transform dark:bg-primary-600">
-                    {id ? 'Salvar Alterações' : 'Cadastrar Conta'}
-                </Button>
-                
-                {id && (
-                    <Button 
-                        type="button" 
-                        variant="ghost" 
-                        fullWidth 
-                        onClick={handleDelete} 
-                        className="text-red-500 hover:bg-red-50 hover:text-red-600 dark:text-red-400 dark:hover:bg-red-900/20"
-                    >
-                        <Icon name="delete" size={20} /> Excluir Conta
-                    </Button>
-                )}
-            </div>
+          <Button type="submit" fullWidth size="lg">{id ? 'Salvar alterações' : 'Criar conta'}</Button>
+
+          {id && (
+            <section aria-label="Zona de exclusão" className="border-t border-slate-200 dark:border-slate-800 pt-5 space-y-2">
+              <Button type="button" variant="secondary" fullWidth onClick={() => setIsDeleteOpen(true)} className="text-danger-700 border-danger-200 dark:text-danger-400" icon={<Icon name="delete" size={20} />}>
+                Excluir conta
+              </Button>
+              <p className="text-xs text-slate-600 dark:text-slate-400 text-center">
+                Pede confirmação. Os {linkedCount} lançamentos desta conta também serão excluídos.
+              </p>
+            </section>
+          )}
         </form>
       )}
 
-      {/* --- STATEMENT / EXTRACT SECTION --- */}
-      {id && (
-        <div className="animate-fade-in">
-           {!showEditForm && (
-               <div className="mb-6 p-6 bg-slate-900 dark:bg-slate-800 rounded-3xl text-white shadow-lg shadow-slate-900/20 relative overflow-hidden">
-                   <div className="relative z-10">
-                       <p className="text-slate-400 text-xs font-bold uppercase mb-1">Saldo Disponível</p>
-                       <h1 className="text-3xl font-bold">R$ {parseFloat(balance).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h1>
-                       <div className="flex gap-4 mt-6">
-                           <button className="flex items-center gap-2 bg-white/10 hover:bg-white/20 transition-colors px-4 py-2 rounded-xl text-sm font-bold backdrop-blur-sm">
-                               <Icon name="add" size={18} /> Depositar
-                           </button>
-                           <button className="flex items-center gap-2 bg-white/10 hover:bg-white/20 transition-colors px-4 py-2 rounded-xl text-sm font-bold backdrop-blur-sm">
-                               <Icon name="arrow_forward" size={18} /> Transferir
-                           </button>
-                       </div>
-                   </div>
-                   <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none"></div>
-               </div>
-           )}
+      {/* DETALHE + EXTRATO */}
+      {id && existing && !showEditForm && (
+        <div className="space-y-4 animate-fade-in">
+          <Card padding="md" rounded="lg" aria-label="Saldo da conta" className="space-y-4">
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Saldo atual · {TYPE_LABEL[existing.type]}</p>
+              <p className="text-3xl font-bold tabular-nums tracking-tight text-slate-900 dark:text-slate-100">{money(existing.balance)}</p>
+            </div>
+            <nav aria-label="Ações da conta" className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => navigate(`/new-transaction?type=INCOME&accountId=${id}`)}
+                className="min-h-16 rounded-xl bg-primary-50 text-primary-800 dark:bg-primary-500/15 dark:text-primary-400 flex flex-col items-center justify-center gap-1 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+              >
+                <Icon name="south_west" size={22} />Depositar
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(`/new-transaction?type=TRANSFER&accountId=${id}`)}
+                className="min-h-16 rounded-xl bg-accent-50 text-accent-700 dark:bg-accent-500/15 dark:text-accent-400 flex flex-col items-center justify-center gap-1 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+              >
+                <Icon name="sync_alt" size={22} />Transferir
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowEditForm(true)}
+                className="min-h-16 rounded-xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 flex flex-col items-center justify-center gap-1 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+              >
+                <Icon name="edit" size={22} />Editar
+              </button>
+            </nav>
+          </Card>
 
-           <div className="flex items-center justify-between gap-2 mb-4 px-2">
-              <div className="flex items-center gap-2">
-                 <Icon name="history_edu" className="text-slate-400" />
-                 <h3 className="font-bold text-slate-700 dark:text-white">Extrato</h3>
-              </div>
-           </div>
+          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 pt-1">Extrato da conta</h3>
 
-           {/* Search Input for Account Statement */}
-           <div className="relative mb-6">
-               <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
-               <input 
-                   type="text" 
-                   value={searchTerm}
-                   onChange={(e) => setSearchTerm(e.target.value)}
-                   placeholder="Buscar nesta conta..." 
-                   className="w-full bg-slate-100 dark:bg-slate-800 border-none rounded-xl py-3 pl-10 pr-4 text-slate-700 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-green-500 outline-none"
-               />
-           </div>
-           
-           {accountHistory.length > 0 ? (
-             <div className="space-y-6">
-                {groupedHistory.map(group => (
-                    <div key={group.date}>
-                        <div className="sticky top-16 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-sm z-20 py-2 px-2 mb-2 border-b border-slate-200 dark:border-slate-800">
-                             <p className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">{group.label}</p>
+          <Input
+            fullWidth
+            type="search"
+            aria-label="Buscar nesta conta"
+            placeholder="Buscar nesta conta..."
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+          />
+
+          {groupedHistory.length > 0 ? (
+            <div className="space-y-4">
+              {groupedHistory.map(group => (
+                <section key={group.date} aria-label={group.label} className="space-y-2">
+                  <h4 className="px-1 text-sm font-semibold text-slate-600 dark:text-slate-400 capitalize">{group.label}</h4>
+                  <Card padding="none" rounded="lg" className="py-1 divide-y divide-slate-100 dark:divide-slate-800">
+                    {group.txs.map(t => {
+                      const s = getStyle(t);
+                      return (
+                        <div key={t.id} className="flex items-center gap-3 px-4 py-2.5 min-h-11">
+                          <div aria-hidden="true" className={`size-10 shrink-0 rounded-xl flex items-center justify-center ${s.iconBox}`}>
+                            <Icon name={s.icon} size={22} />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{t.description}</p>
+                            <p className="text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+                              {s.label}
+                              {t.status === 'PENDING' && <Badge variant="warning" size="xs">Agendado</Badge>}
+                            </p>
+                          </div>
+                          <span className={`text-sm font-semibold tabular-nums ${s.value}`}>{s.sign} {money(t.amount)}</span>
                         </div>
-                        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm overflow-hidden">
-                            {group.txs.map((t, idx) => {
-                                const style = getTransactionStyle(t);
-                                return (
-                                    <div key={t.id} className={`p-4 flex justify-between items-center ${idx < group.txs.length - 1 ? 'border-b border-slate-50 dark:border-slate-700' : ''}`}>
-                                        <div className="flex items-center gap-3">
-                                            <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${style.bgClass} ${style.colorClass}`}>
-                                                <Icon name={style.icon} size={20} />
-                                            </div>
-                                            <div className="flex flex-col">
-                                                <span className={`font-bold text-sm ${t.status === 'PENDING' ? 'text-slate-800 italic' : 'text-slate-800 dark:text-white'} ${style.icon === 'replay' ? 'line-through opacity-70' : ''}`}>
-                                                    {t.description}
-                                                </span>
-                                                <div className="flex items-center gap-2">
-                                                    <span className="text-[10px] bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded text-slate-800 dark:text-slate-200 font-medium">
-                                                        {new Date(t.date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
-                                                    </span>
-                                                    {t.status === 'PENDING' && <span className="text-[10px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded font-bold">Agendado</span>}
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div className="text-right">
-                                            <span className={`font-bold block ${style.colorClass}`}>
-                                                {style.sign} R$ {t.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                                            </span>
-                                            <span className="text-[10px] text-slate-400 font-medium">{style.label}</span>
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </div>
-                ))}
-             </div>
-           ) : (
-             <div className="text-center py-12 bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700 border-dashed">
-                <Icon name="search_off" className="text-slate-300 mx-auto mb-2" size={40} />
-                <p className="text-slate-800 font-medium">{searchTerm ? 'Nenhuma transação encontrada para a busca.' : 'Nenhuma movimentação nesta conta.'}</p>
-             </div>
-           )}
+                      );
+                    })}
+                  </Card>
+                </section>
+              ))}
+            </div>
+          ) : (
+            <Card padding="none" rounded="lg">
+              <EmptyState
+                icon="receipt_long"
+                size="sm"
+                title={searchTerm ? 'Nenhuma transação encontrada' : 'Nenhuma movimentação nesta conta'}
+                description={searchTerm ? 'Tente outro termo de busca.' : 'Registre uma entrada ou saída para ela aparecer aqui.'}
+                action={!searchTerm ? <Button onClick={() => navigate(`/new-transaction?accountId=${id}`)} icon={<Icon name="add" size={20} />}>Nova transação</Button> : undefined}
+              />
+            </Card>
+          )}
         </div>
       )}
+
+      <Modal isOpen={isDeleteOpen} onClose={() => setIsDeleteOpen(false)} title="Excluir conta">
+        <div className="space-y-4">
+          <p className="text-sm text-slate-700 dark:text-slate-300">
+            Excluir <strong>{existing?.name}</strong>? Os {linkedCount} lançamentos vinculados também serão apagados permanentemente. Essa ação não pode ser desfeita.
+          </p>
+          <div className="flex gap-2">
+            <Button variant="secondary" className="flex-1" onClick={() => setIsDeleteOpen(false)}>Cancelar</Button>
+            <Button variant="danger" className="flex-1" onClick={handleDelete}>Excluir conta</Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

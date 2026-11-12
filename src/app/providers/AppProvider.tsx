@@ -78,6 +78,10 @@ interface AppContextType extends AppState {
   /** Alterna PENDING/COMPLETED (ajusta o saldo). `date` e ignorado (legado). */
   toggleTransactionStatus: (transactionId: string, date?: string) => void;
   addGoal: (goal: Omit<Goal, 'id' | 'currentAmount'>) => void;
+  /** Edita nome/alvo/aporte mensal/prazo/icone da meta (o valor guardado so muda por aportes). */
+  updateGoal: (_goal: Goal) => void;
+  /** Exclui a meta; aportes ja feitos continuam como transferencias entre contas. */
+  removeGoal: (_goalId: string) => void;
   addAccount: (account: Omit<Account, 'id'>) => void;
   removeAccount: (accountId: string) => void;
   addCreditCard: (card: Omit<CreditCard, 'id' | 'currentInvoice'>) => void;
@@ -641,6 +645,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       if (!IS_DEMO_MODE) databaseService.createGoal(newGoal);
   };
 
+  const updateGoal = (g: Goal) => {
+      update(p => ({ ...p, goals: p.goals.map(x => x.id === g.id ? g : x) }));
+      if (!IS_DEMO_MODE) databaseService.updateGoal(g);
+  };
+
+  const removeGoal = (goalId: string) => {
+      update(p => ({ ...p, goals: p.goals.filter(x => x.id !== goalId) }));
+      if (!IS_DEMO_MODE) databaseService.deleteGoal(goalId);
+  };
+
   const addAccount = (a: Omit<Account, 'id'>) => {
       const newAcc: Account = { ...a, id: crypto.randomUUID() };
       update(p => ({ ...p, accounts: [...p.accounts, newAcc] }));
@@ -723,7 +737,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     <AppContext.Provider value={{
         ...state, user, creditCards, gamification, isAuthLoading, isDemoMode: IS_DEMO_MODE, login, logout, generateInviteLink, shareApp,
         addTransaction, updateTransaction, deleteTransaction, addTransfer, addGoalContribution, toggleTransactionStatus,
-        addGoal, addAccount, removeAccount, addCreditCard, updateCreditCard, payCreditCardInvoice,
+        addGoal, updateGoal, removeGoal, addAccount, removeAccount, addCreditCard, updateCreditCard, payCreditCardInvoice,
         addCategory, updateCategory, deleteCategory, updateAccount, setSuggestedReward, refreshData,
         toggleBalanceVisibility, setTheme, resolvedTheme, setLanguage, updateDashboardLayout, connectOpenFinance, markNotificationAsRead,
         addMember, updateMember, removeMember, refreshMemberInvite, generateMemberAccessCode, activateMember,
