@@ -32,7 +32,7 @@ export const getGamificationAdvice = async (state: AppState): Promise<string> =>
   }
 };
 
-export const analyzeReceiptImage = async (base64Image: string): Promise<any> => {
+export const analyzeReceiptImage = async (base64Image: string, mimeType: string = 'image/jpeg'): Promise<any> => {
     try {
         const prompt = `
             Analyze this receipt/image. Extract the following JSON:
@@ -49,7 +49,7 @@ export const analyzeReceiptImage = async (base64Image: string): Promise<any> => 
             model: 'gemini-2.5-flash',
             contents: {
                 parts: [
-                    { inlineData: { mimeType: 'image/jpeg', data: base64Image } },
+                    { inlineData: { mimeType, data: base64Image } },
                     { text: prompt }
                 ]
             }
@@ -95,3 +95,35 @@ export const analyzeInvoicePDF = async (pdfTextContent: string): Promise<any[]> 
         return [];
     }
 }
+
+
+export interface InvoicePdfItem {
+    date: string;
+    description: string;
+    amount: number;
+    categoryGuess?: string;
+}
+
+/**
+ * Le o PDF da fatura de verdade (o Gemini aceita PDF inline). Diferente de `analyzeInvoicePDF`,
+ * LANCA erro quando nao ha chave, a leitura falha ou nao ha itens, para a tela mostrar a falha em vez de dados falsos.
+ */
+export const extractInvoiceFromPdf = async (base64Pdf: string): Promise<InvoicePdfItem[]> => {
+    if (!apiKey) throw new Error('A leitura por IA não está configurada neste ambiente.');
+    const prompt = `
+        This is a credit card invoice PDF (Brazil). Extract ONLY purchases/charges as a JSON array:
+        [{"date": "YYYY-MM-DD", "description": "Merchant", "amount": number (positive), "categoryGuess": "string"}]
+        Ignore payments, previous balance, totals, interest summaries. Return ONLY the raw JSON array.
+    `;
+    const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: { parts: [{ inlineData: { mimeType: 'application/pdf', data: base64Pdf } }, { text: prompt }] }
+    });
+    const match = (response.text || '').match(/\[[\s\S]*\]/);
+    const parsed = match ? JSON.parse(match[0]) : [];
+    const items = (Array.isArray(parsed) ? parsed : []).filter(
+        (i: { description?: unknown; amount?: unknown; date?: unknown; categoryGuess?: string } | null) => i && typeof i.description === 'string' && Number(i.amount) > 0
+    ).map((i) => ({ date: String(i.date || ''), description: i.description, amount: Number(i.amount), categoryGuess: i.categoryGuess }));
+    if (items.length === 0) throw new Error('Nenhum lançamento encontrado no PDF.');
+    return items;
+};
