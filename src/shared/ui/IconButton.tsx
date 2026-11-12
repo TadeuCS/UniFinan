@@ -7,6 +7,7 @@ export interface IconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonEl
   variant?: 'default' | 'primary' | 'secondary' | 'success' | 'danger' | 'warning' | 'ghost';
   shape?: 'circle' | 'rounded' | 'square';
   iconFilled?: boolean;
+  /** Rotulo acessivel (aria-label) em pt-BR; recomendado em todo botao de icone. */
   label?: string;
 }
 
@@ -14,7 +15,7 @@ export const IconButton: React.FC<IconButtonProps> = ({
   icon,
   size = 'md',
   variant = 'default',
-  shape = 'circle',
+  shape = 'rounded',
   iconFilled = false,
   label,
   className = '',
@@ -22,22 +23,23 @@ export const IconButton: React.FC<IconButtonProps> = ({
   ...props
 }) => {
   const sizes = {
-    xs: { container: 'w-6 h-6', icon: 16 },
-    sm: { container: 'w-8 h-8', icon: 18 },
-    md: { container: 'w-10 h-10', icon: 20 },
-    lg: { container: 'w-12 h-12', icon: 24 },
-    xl: { container: 'w-14 h-14', icon: 26 },
-    '2xl': { container: 'w-16 h-16', icon: 28 },
+    // alvo de toque minimo de 44px em todos os tamanhos
+    xs: { container: 'size-11', icon: 16 },
+    sm: { container: 'size-11', icon: 18 },
+    md: { container: 'size-11', icon: 20 },
+    lg: { container: 'size-12', icon: 24 },
+    xl: { container: 'size-14', icon: 26 },
+    '2xl': { container: 'size-16', icon: 28 },
   };
 
   const variants = {
-    default: 'bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600',
-    primary: 'bg-primary-500 text-white hover:bg-primary-600 dark:bg-primary-600 dark:hover:bg-primary-700',
-    secondary: 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700',
-    success: 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-200 dark:hover:bg-emerald-800/40',
-    danger: 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-800/40',
-    warning: 'bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 hover:bg-amber-200 dark:hover:bg-amber-800/40',
-    ghost: 'bg-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800',
+    default: 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700',
+    primary: 'bg-primary-700 text-white hover:bg-primary-800',
+    secondary: 'bg-white border border-slate-300 dark:bg-slate-900 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800',
+    success: 'bg-primary-100 dark:bg-primary-500/15 text-primary-800 dark:text-primary-400 hover:bg-primary-200 dark:hover:bg-primary-500/25',
+    danger: 'bg-danger-100 dark:bg-danger-500/15 text-danger-700 dark:text-danger-400 hover:bg-danger-200 dark:hover:bg-danger-500/25',
+    warning: 'bg-warning-100 dark:bg-warning-500/15 text-warning-800 dark:text-warning-300 hover:bg-warning-200 dark:hover:bg-warning-500/25',
+    ghost: 'bg-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800',
   };
 
   const shapes = {
@@ -52,7 +54,7 @@ export const IconButton: React.FC<IconButtonProps> = ({
 
   return (
     <button
-      className={`${currentSize.container} ${shapeClass} ${variantClass} flex items-center justify-center transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+      className={`${currentSize.container} ${shapeClass} ${variantClass} flex items-center justify-center transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
       disabled={disabled}
       aria-label={label || icon}
       {...props}

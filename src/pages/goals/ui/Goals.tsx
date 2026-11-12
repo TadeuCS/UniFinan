@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '@app/providers/AppProvider';
-import { Icon } from '@shared/ui';
+import { Icon, EmptyState } from '@shared/ui';
 import { Button } from '@shared/ui';
 import { Modal } from '@shared/ui';
 import { Goal } from '@shared/types';
@@ -171,7 +171,7 @@ export const Goals: React.FC = () => {
                  <div className="relative z-10">
                    <div className="flex justify-between text-xs mb-2 font-medium">
                       <span className="text-emerald-600 dark:text-emerald-400">Guardado: R$ {goal.currentAmount.toLocaleString('pt-BR')}</span>
-                      <span className="text-slate-400 dark:text-slate-800">Meta: R$ {goal.targetAmount.toLocaleString('pt-BR')}</span>
+                      <span className="text-slate-400 dark:text-slate-400">Meta: R$ {goal.targetAmount.toLocaleString('pt-BR')}</span>
                    </div>
                    <div className="w-full bg-slate-100 dark:bg-slate-700 h-2.5 rounded-full overflow-hidden mb-3">
                       <div className="bg-gradient-to-r from-indigo-500 to-purple-500 h-full rounded-full transition-all duration-500" style={{ width: `${progress}%` }}></div>
@@ -230,7 +230,7 @@ export const Goals: React.FC = () => {
                    className={`flex-shrink-0 w-12 h-12 rounded-xl flex items-center justify-center transition-all ${
                      selectedIcon === icon 
                        ? 'bg-indigo-600 text-white shadow-md scale-105' 
-                       : 'bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-800 hover:bg-slate-200 dark:hover:bg-slate-600'
+                       : 'bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-600'
                    }`}
                  >
                    <Icon name={icon} size={24} />
@@ -253,7 +253,7 @@ export const Goals: React.FC = () => {
            <div>
               <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2">Quanto custa esse sonho?</label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-800 font-bold">R$</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-400 font-bold">R$</span>
                 <input 
                   type="number" 
                   value={targetAmount} 
@@ -268,7 +268,7 @@ export const Goals: React.FC = () => {
            <div>
               <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2">Quanto guardar por mês?</label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-800 font-bold">R$</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-400 font-bold">R$</span>
                 <input 
                   type="number" 
                   value={monthlyContribution} 
@@ -312,7 +312,7 @@ export const Goals: React.FC = () => {
               <div>
                 <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase mb-2">Valor do Aporte</label>
                 <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-800 font-bold">R$</span>
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-400 font-bold">R$</span>
                     <input 
                         type="number" step="0.01"
                         value={contributionAmount} 

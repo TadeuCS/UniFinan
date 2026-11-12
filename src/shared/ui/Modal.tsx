@@ -20,12 +20,13 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
       />
       
       {/* Content */}
-      <div className="relative w-full max-w-sm bg-white dark:bg-slate-800 rounded-3xl shadow-2xl dark:shadow-black/50 overflow-hidden animate-scale-in border border-slate-100 dark:border-slate-700">
-        <div className="flex items-center justify-between p-4 border-b border-slate-100 dark:border-slate-700">
-          <h3 className="text-lg font-bold text-slate-800 dark:text-white">{title}</h3>
+      <div role="dialog" aria-modal="true" aria-label={title} className="relative w-full max-w-sm bg-white dark:bg-slate-900 rounded-card shadow-xl overflow-hidden animate-scale-in border border-slate-200 dark:border-slate-800">
+        <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-800">
+          <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
           <button 
             onClick={onClose} 
-            className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-800 dark:text-slate-800 dark:hover:text-slate-300 transition-colors"
+            aria-label="Fechar"
+            className="size-11 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
           >
             <Icon name="close" size={20} />
           </button>

@@ -57,7 +57,7 @@ export const Gamification: React.FC = () => {
            <div className="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-3 mb-2">
              <div className="bg-amber-400 h-3 rounded-full transition-all duration-1000" style={{ width: `${progressToNextLevel}%` }}></div>
            </div>
-           <p className="text-xs text-slate-400 dark:text-slate-800">Faltam {1000 - (gamification.totalPoints % 1000)} pontos para o próximo nível</p>
+           <p className="text-xs text-slate-400 dark:text-slate-400">Faltam {1000 - (gamification.totalPoints % 1000)} pontos para o próximo nível</p>
         </div>
       </div>
 
@@ -105,7 +105,7 @@ export const Gamification: React.FC = () => {
         <div className="space-y-2">
           {gamification.achievements.map(ach => (
             <div key={ach.id} className={`p-4 rounded-2xl flex items-center gap-4 border ${ach.unlocked ? 'bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700' : 'bg-slate-50 dark:bg-slate-900/50 border-transparent opacity-60'}`}>
-              <div className={`w-12 h-12 rounded-full flex items-center justify-center ${ach.unlocked ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400' : 'bg-slate-200 dark:bg-slate-700 text-slate-400 dark:text-slate-800'}`}>
+              <div className={`w-12 h-12 rounded-full flex items-center justify-center ${ach.unlocked ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400' : 'bg-slate-200 dark:bg-slate-700 text-slate-400 dark:text-slate-400'}`}>
                 <Icon name={ach.icon} filled={ach.unlocked} />
               </div>
               <div>

@@ -375,7 +375,7 @@ export const TransactionForm: React.FC = () => {
               <input 
                   value={newCatName} 
                   onChange={e => setNewCatName(e.target.value)} 
-                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-slate-700 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-800" 
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-slate-700 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500" 
                   placeholder="Nome da Categoria" 
                   autoFocus
               />

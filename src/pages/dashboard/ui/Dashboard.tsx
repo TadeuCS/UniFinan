@@ -65,35 +65,13 @@ export const Dashboard: React.FC = () => {
       setDraggedItemIndex(null);
   };
 
-  // --- Date Navigation ---
-  const navigateMonth = (direction: 'prev' | 'next') => {
-    const newDate = new Date(selectedDate);
-    newDate.setMonth(newDate.getMonth() + (direction === 'next' ? 1 : -1));
-    setSelectedDate(newDate);
-  };
-
-  const DateNavigator = () => (
+  const dateNavigator = (
     <div className="flex items-center gap-2 mb-6">
-        <div className="flex-1 flex items-center justify-between bg-white dark:bg-slate-800 p-2 rounded-2xl shadow-sm dark:shadow-black/20 border border-slate-100 dark:border-slate-700">
-            <button onClick={() => navigateMonth('prev')} className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 transition-colors" aria-label="Mês anterior">
-                <Icon name="chevron_left" />
-            </button>
-            
-            <div className="text-center">
-                <h2 className="text-lg font-bold text-slate-800 dark:text-white capitalize">
-                    {selectedDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
-                </h2>
-                {isCurrentMonth && <span className="text-[10px] bg-emerald-100 dark:bg-emerald-900 text-emerald-900 dark:text-emerald-100 px-2 py-0.5 rounded-full font-bold">Mês Atual</span>}
-            </div>
+        <DateNavigator date={selectedDate} onChange={setSelectedDate} format="month-year" className="flex-1" />
 
-            <button onClick={() => navigateMonth('next')} className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 transition-colors" aria-label="Próximo mês">
-                <Icon name="chevron_right" />
-            </button>
-        </div>
-        
         <button 
             onClick={() => setIsCustomizeOpen(true)}
-            className="bg-white dark:bg-slate-800 p-3.5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 text-slate-800 hover:text-primary-600 hover:border-primary-200 transition-colors"
+            className="size-14 flex items-center justify-center bg-white dark:bg-slate-900 rounded-card border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-primary-700 hover:border-primary-200 transition-colors"
             aria-label="Organizar dashboard"
         >
             <Icon name="tune" size={24} />
@@ -108,7 +86,7 @@ export const Dashboard: React.FC = () => {
             <BalanceCard 
                 stats={{
                     ...monthStats,
-                    totalExpense: monthStats.totArthurpense
+                    totalExpense: monthStats.totalExpense
                 }} 
                 showProvisioned={showProvisioned} 
                 onToggleProvisioned={() => setShowProvisioned(!showProvisioned)} 
@@ -139,7 +117,7 @@ export const Dashboard: React.FC = () => {
 
   return (
     <div className="pb-20 md:pb-0 animate-fade-in">
-      <DateNavigator />
+      {dateNavigator}
       
       {/* Mobile: Vertical Stack | Desktop: Grid Layout */}
       <div className="flex flex-col gap-6 md:grid md:grid-cols-8 lg:grid-cols-12 md:auto-rows-min">
@@ -169,7 +147,7 @@ export const Dashboard: React.FC = () => {
                         }`}
                     >
                         <div className="flex items-center gap-3">
-                            <Icon name="drag_indicator" className="text-slate-300 dark:text-slate-800 cursor-grab active:cursor-grabbing" size={20} />
+                            <Icon name="drag_indicator" className="text-slate-300 dark:text-slate-400 cursor-grab active:cursor-grabbing" size={20} />
                             <span className="font-bold text-sm text-slate-700 dark:text-white">{CARD_NAMES[card as DashboardCardType]}</span>
                         </div>
                         <div className="flex gap-1">

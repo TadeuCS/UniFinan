@@ -16,7 +16,7 @@ export const Avatar: React.FC<AvatarProps> = ({
   alt = 'Avatar',
   initial,
   size = 'md',
-  color = 'bg-slate-400',
+  color = 'bg-slate-600',
   shape = 'circle',
   badge,
   fallbackIcon,
@@ -53,7 +53,7 @@ export const Avatar: React.FC<AvatarProps> = ({
   return (
     <div className={`relative inline-flex ${className}`} {...props}>
       <div
-        className={`${sizeClass} ${shapeClass} flex items-center justify-center font-bold text-white shadow-sm overflow-hidden ${
+        className={`${sizeClass} ${shapeClass} flex items-center justify-center font-bold text-white overflow-hidden ${
           src ? '' : color
         }`}
       >

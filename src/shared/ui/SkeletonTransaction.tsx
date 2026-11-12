@@ -2,7 +2,7 @@ import React from 'react';
 
 export const SkeletonTransaction: React.FC = () => {
   return (
-    <div className="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-50 dark:border-slate-700 shadow-sm animate-pulse">
+    <div className="p-4 rounded-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 animate-pulse">
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-3">
           <div className="w-2 h-10 bg-slate-200 dark:bg-slate-700 rounded-full"></div>

@@ -225,7 +225,7 @@ export const CreditCardForm: React.FC = () => {
               type="text" 
               value={name}
               onChange={e => setName(e.target.value)}
-              className="w-full bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-2xl py-4 px-4 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-800"
+              className="w-full bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-2xl py-4 px-4 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-green-500 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
               placeholder="Ex: Nubank, Azul Visa..."
               required
             />

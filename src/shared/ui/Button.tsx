@@ -13,6 +13,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   fullWidth?: boolean;
   icon?: React.ReactNode;
   disableRipple?: boolean;
+  size?: 'md' | 'lg';
 }
 
 export const Button: React.FC<ButtonProps> = ({ 
@@ -22,6 +23,7 @@ export const Button: React.FC<ButtonProps> = ({
   className = "", 
   icon,
   disableRipple = false,
+  size = 'md',
   onClick,
   ...props 
 }) => {
@@ -61,20 +63,22 @@ export const Button: React.FC<ButtonProps> = ({
     onClick?.(event);
   };
 
-  const baseStyles = "relative overflow-hidden flex items-center justify-center gap-2 font-medium transition-all active:scale-95 disabled:opacity-50 disabled:pointer-events-none";
+  const baseStyles = "relative overflow-hidden flex items-center justify-center gap-2 font-semibold transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 disabled:opacity-50 disabled:pointer-events-none";
   
   const variants = {
-    primary: "bg-primary-600 text-white shadow-lg shadow-primary-600/30 hover:bg-primary-700 rounded-full py-3 px-6",
-    secondary: "bg-primary-100 text-primary-800 hover:bg-primary-200 rounded-full py-3 px-6",
-    ghost: "bg-transparent text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg py-2 px-4",
-    fab: "fixed bottom-24 right-4 bg-primary-600 text-white shadow-xl shadow-primary-600/40 rounded-2xl w-14 h-14 z-50",
-    danger: "bg-danger-600 text-white shadow-lg shadow-danger-600/30 hover:bg-danger-700 rounded-full py-3 px-6",
-    warning: "bg-warning-600 text-white shadow-lg shadow-warning-600/30 hover:bg-warning-700 rounded-full py-3 px-6",
+    primary: "bg-primary-700 text-white hover:bg-primary-800 rounded-xl px-5 text-[15px]",
+    secondary: "bg-white text-slate-900 border border-slate-300 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 rounded-xl px-5 text-[15px]",
+    ghost: "bg-transparent text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl px-4 text-[15px]",
+    fab: "fixed bottom-24 right-4 bg-primary-700 text-white hover:bg-primary-800 shadow-lg rounded-xl size-14 z-50",
+    danger: "bg-danger-700 text-white hover:bg-danger-800 rounded-xl px-5 text-[15px]",
+    warning: "bg-warning-700 text-white hover:bg-warning-800 rounded-xl px-5 text-[15px]",
   };
+
+  const sizeStyles = variant === 'fab' ? '' : size === 'lg' ? 'min-h-13' : 'min-h-11';
 
   return (
     <button 
-      className={`${baseStyles} ${variants[variant]} ${fullWidth ? 'w-full' : ''} ${className}`}
+      className={`${baseStyles} ${variants[variant]} ${sizeStyles} ${fullWidth ? 'w-full' : ''} ${className}`}
       onClick={handleClick}
       {...props}
     >
