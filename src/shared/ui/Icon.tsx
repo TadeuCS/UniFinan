@@ -17,6 +17,7 @@ export const Icon: React.FC<IconProps> = ({ name, className = "", size = 24, fil
         fontVariationSettings: `'FILL' ${filled ? 1 : 0}, 'wght' 400, 'GRAD' 0, 'opsz' 24`
       }}
       title={title}
+      aria-hidden={title ? undefined : true}
     >
       {name}
     </span>

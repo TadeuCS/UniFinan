@@ -11,6 +11,21 @@ export interface IconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonEl
   label?: string;
 }
 
+// Rotulos pt-BR padrao por icone, usados quando `label` nao e informado (evita ler "arrow_back" em leitor de tela).
+const DEFAULT_LABELS: Record<string, string> = {
+  arrow_back: 'Voltar',
+  close: 'Fechar',
+  check: 'Confirmar',
+  add: 'Adicionar',
+  delete: 'Excluir',
+  edit: 'Editar',
+  qr_code_scanner: 'Escanear nota',
+  hourglass_empty: 'Processando',
+  keyboard_arrow_up: 'Mover para cima',
+  keyboard_arrow_down: 'Mover para baixo',
+  more_vert: 'Mais opções',
+};
+
 export const IconButton: React.FC<IconButtonProps> = ({
   icon,
   size = 'md',
@@ -56,7 +71,7 @@ export const IconButton: React.FC<IconButtonProps> = ({
     <button
       className={`${currentSize.container} ${shapeClass} ${variantClass} flex items-center justify-center transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
       disabled={disabled}
-      aria-label={label || icon}
+      aria-label={label || DEFAULT_LABELS[icon] || icon}
       {...props}
     >
       <Icon name={icon} size={currentSize.icon} filled={iconFilled} />
