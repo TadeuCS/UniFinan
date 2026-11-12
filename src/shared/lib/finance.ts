@@ -10,6 +10,8 @@ export const round2 = (n: number): number => Math.round((n + Number.EPSILON) * 1
 export const isInvoiceBill = (t: Transaction): boolean => t.categoryId === 'bill';
 /** Pagamento de fatura (saida real de caixa na conta). */
 export const isInvoicePayment = (t: Transaction): boolean => t.categoryId === 'pay';
+/** Ajuste manual de saldo (categoria 'adj'): corrige o saldo, nao e habito financeiro (sem pontos, sequencia, conquistas ou economia). */
+export const isAdjustment = (t: Transaction): boolean => t.categoryId === 'adj';
 export const isInvoiceSettlement = (t: Transaction): boolean => isInvoiceBill(t) || isInvoicePayment(t);
 
 /** Cartao ao qual uma fatura/pagamento pertence (campo novo, ou descricao em dados antigos). */
@@ -274,7 +276,7 @@ export const POINTS_PER_LEVEL = 1000;
 export const levelFromPoints = (points: number): number => Math.floor(Math.max(0, points) / POINTS_PER_LEVEL) + 1;
 
 export const currentStreak = (txs: Transaction[], today: Date = new Date()): number => {
-  const days = new Set(txs.filter(t => !isInvoiceSettlement(t)).map(t => dayOf(t.date)));
+  const days = new Set(txs.filter(t => !isInvoiceSettlement(t) && !isAdjustment(t)).map(t => dayOf(t.date)));
   let cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
   if (!days.has(toLocalISODate(cursor))) cursor = addPeriod(cursor, 'DAILY', -1);
   let streak = 0;
@@ -292,13 +294,13 @@ export const deriveGamification = (g: GamificationState, txs: Transaction[], _go
   let income = 0;
   let expense = 0;
   txs.forEach(t => {
-    if (t.status !== 'COMPLETED' || t.type === 'TRANSFER' || isInvoiceSettlement(t)) return;
+    if (t.status !== 'COMPLETED' || t.type === 'TRANSFER' || isInvoiceSettlement(t) || isAdjustment(t)) return;
     const d = parseLocalDate(dayOf(t.date));
     if (d < start || d >= next) return;
     if (t.type === 'INCOME') income += t.amount;
     else expense += t.amount;
   });
-  const hasExpense = txs.some(t => t.type === 'EXPENSE' && !isInvoiceSettlement(t));
+  const hasExpense = txs.some(t => t.type === 'EXPENSE' && !isInvoiceSettlement(t) && !isAdjustment(t));
   const saved10 = income > 0 && (income - expense) / income >= 0.1;
   const rules: Record<string, boolean> = { ac1: hasExpense, ac2: saved10, ac3: streak >= 30 };
   return {
@@ -307,4 +309,25 @@ export const deriveGamification = (g: GamificationState, txs: Transaction[], _go
     currentStreak: streak,
     achievements: g.achievements.map(a => ({ ...a, unlocked: a.unlocked || !!rules[a.id] }))
   };
+};
+
+/**
+ * Excluir uma conta: remove os lancamentos dela e desfaz os efeitos que ficariam orfaos.
+ * - pagamentos de fatura removidos reabrem as faturas que baixaram;
+ * - aportes de meta removidos devolvem o valor ao `currentAmount`;
+ * - transferencias recebidas de outras contas perdem o destino e seguem como lancamentos da origem.
+ */
+export const purgeAccount = (txs: Transaction[], goals: Goal[], accountId: string): { transactions: Transaction[]; goals: Goal[] } => {
+  const removed = txs.filter(t => t.accountId === accountId);
+  const removedIds = new Set(removed.map(t => t.id));
+  const reopened = removed
+    .filter(t => isInvoicePayment(t) && t.status === 'COMPLETED')
+    .reduce((acc, t) => reopenInvoices(acc, t.settledBills), txs);
+  const transactions = reopened
+    .filter(t => !removedIds.has(t.id))
+    .map(t => (t.toAccountId === accountId ? { ...t, toAccountId: undefined } : t));
+  const back = new Map<string, number>();
+  removed.forEach(t => goalDeltas(t, null).forEach((d, id) => back.set(id, (back.get(id) || 0) + d)));
+  const nextGoals = goals.map(g => (back.has(g.id) ? { ...g, currentAmount: Math.max(0, round2(g.currentAmount + (back.get(g.id) || 0))) } : g));
+  return { transactions, goals: nextGoals };
 };

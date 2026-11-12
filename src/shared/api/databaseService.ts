@@ -225,9 +225,19 @@ export const databaseService = {
 
   async updateGoal(g: Goal) {
       const { error } = await supabase.from('goals').update({
-        current_amount: g.currentAmount
+        name: g.name,
+        target_amount: g.targetAmount,
+        current_amount: g.currentAmount,
+        monthly_contribution: g.monthlyContribution,
+        deadline: g.deadline,
+        icon: g.icon
       }).eq('id', g.id);
       if (error) console.error("DB Update Goal Error", error);
+  },
+
+  async deleteGoal(id: string) {
+      const { error } = await supabase.from('goals').delete().eq('id', id);
+      if (error) console.error("DB Delete Goal Error", error);
   },
   
   async createCategory(c: Category) {
