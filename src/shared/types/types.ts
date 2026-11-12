@@ -70,7 +70,7 @@ export interface Transaction {
   installmentTotal?: number;
   parentTransactionId?: string; // id da 1a ocorrencia de uma serie (parcelas/recorrencia)
   toAccountId?: string; // destino de uma TRANSFER (creditado ao efetivar)
-  settledBills?: Array<{ id: string; prevAmount: number; prevStatus: TransactionStatus }>; // faturas baixadas por este pagamento (para reabrir)
+  settledBills?: Array<{ id: string; paid: number; partial: boolean; prevStatus: TransactionStatus; prevAmount?: number }>; // faturas baixadas por este pagamento (para reabrir)
   invoiceCardId?: string; // cartao a que uma fatura (categoryId 'bill') ou pagamento ('pay') pertence
   goalId?: string;
 }

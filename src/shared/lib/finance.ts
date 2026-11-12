@@ -195,7 +195,16 @@ export const computeInvoiceBills = (
 };
 
 /** Estado anterior de uma fatura baixada por um pagamento (guardado no pagamento para poder reabrir). */
-export interface SettledBill { id: string; prevAmount: number; prevStatus: Transaction['status'] }
+export interface SettledBill {
+  id: string;
+  /** Valor deste pagamento aplicado a fatura. */
+  paid: number;
+  /** true quando o pagamento so reduziu o valor da fatura (continua PENDING); false quando a quitou (status mudou). */
+  partial: boolean;
+  prevStatus: Transaction['status'];
+  /** Legado: valor da fatura antes do pagamento (substituido por `paid`; so lido em dados antigos). */
+  prevAmount?: number;
+}
 
 /**
  * Pagamento de fatura: quita as faturas PENDING do cartao, da mais antiga para a mais nova.
@@ -213,11 +222,12 @@ export const settleInvoices = (
   const settled: SettledBill[] = [];
   for (const bill of pending) {
     if (remaining <= 0) break;
-    settled.push({ id: bill.id, prevAmount: bill.amount, prevStatus: bill.status });
     if (remaining >= bill.amount) {
+      settled.push({ id: bill.id, paid: bill.amount, partial: false, prevStatus: bill.status });
       patch.set(bill.id, { ...bill, status: 'COMPLETED', invoiceCardId: cardId });
       remaining = round2(remaining - bill.amount);
     } else {
+      settled.push({ id: bill.id, paid: remaining, partial: true, prevStatus: bill.status });
       patch.set(bill.id, { ...bill, amount: round2(bill.amount - remaining), invoiceCardId: cardId });
       remaining = 0;
     }
@@ -225,13 +235,23 @@ export const settleInvoices = (
   return { transactions: txs.map(t => patch.get(t.id) ?? t), settled };
 };
 
-/** Desfaz `settleInvoices` usando o log guardado no pagamento (excluir/reverter pagamento reabre as faturas). */
+/**
+ * Desfaz `settleInvoices` usando o log guardado no pagamento (excluir/reverter pagamento reabre as faturas).
+ * Soma de volta so o que ESTE pagamento tirou (outros pagamentos parciais continuam valendo):
+ * fatura 100, pagamentos 30 e 20, excluir o de 30 deixa 80. Pagamento que quitou a fatura volta a PENDING.
+ */
 export const reopenInvoices = (txs: Transaction[], settled: SettledBill[] | undefined): Transaction[] => {
   if (!settled || settled.length === 0) return txs;
   const byId = new Map(settled.map(s => [s.id, s]));
   return txs.map(t => {
     const s = byId.get(t.id);
-    return s ? { ...t, amount: s.prevAmount, status: s.prevStatus } : t;
+    if (!s) return t;
+    if (s.paid === undefined) return { ...t, amount: s.prevAmount ?? t.amount, status: s.prevStatus }; // log legado
+    return {
+      ...t,
+      amount: s.partial ? round2(t.amount + s.paid) : t.amount,
+      status: s.partial ? t.status : s.prevStatus
+    };
   });
 };
 
