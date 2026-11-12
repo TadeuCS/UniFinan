@@ -4,7 +4,6 @@ import { AppState, Transaction, Goal, Account, TransactionType, Category, Transa
 import { EMPTY_STATE, DEFAULT_CATEGORIES, INITIAL_STATE, MOCK_USER } from '@shared/config/constants';
 import { supabase } from '@shared/lib/supabase';
 import { databaseService } from '@shared/api/databaseService';
-import { notificationService } from '@shared/api/notificationService';
 import { getCycleDates } from '@shared/utils/dateUtils';
 import { useTranslation } from 'react-i18next';
 
