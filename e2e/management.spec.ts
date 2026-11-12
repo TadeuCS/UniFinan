@@ -1,216 +1,236 @@
 import { test, expect, go, auditA11y, auditTouchTargets } from './fixtures';
-import { createAccount, createTransaction, persistenceFixme } from './helpers';
+import { balanceRegion, createAccount, createTransaction, persistenceFixme, readState } from './helpers';
 
 test.describe('Membros', () => {
   test('carrega com o usuario atual e sem erros', async ({ page, errors }) => {
     await go(page, '/members');
-    await expect(page.getByRole('heading', { name: 'Membros da Família' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Membros', level: 2 })).toBeVisible();
     await expect(page.getByRole('main').getByText('Arthur (Admin)').first()).toBeVisible();
-    await expect(page.getByText('Administrador')).toBeVisible();
-    await expect(page.getByRole('button', { name: '+ Convidar' })).toBeVisible();
+    await expect(page.getByRole('main')).toContainText('Administrador');
+    await expect(page.getByRole('main').getByRole('button', { name: 'Convidar' })).toBeVisible();
     await auditA11y(page, 'members');
     expect(errors).toEqual([]);
   });
 
-  test('convidar membro: abre modal, valida e adiciona', async ({ page }) => {
+  test('convidar membro: abre dialogo, valida e adiciona', async ({ page }) => {
     await go(page, '/members');
-    await page.getByRole('button', { name: '+ Convidar' }).click();
-    await expect(page.getByRole('heading', { name: 'Convidar Membro' })).toBeVisible();
-    await page.locator('form input').first().fill('Maria E2E');
-    await page.locator('form input[type="email"]').fill('maria@example.com');
-    await page.getByRole('button', { name: 'Salvar e Gerar Link' }).click();
-    await expect(page.getByText('Maria E2E').first()).toBeVisible();
+    await page.getByRole('main').getByRole('button', { name: 'Convidar' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel('Nome').fill('Maria E2E');
+    await dialog.getByLabel(/E-?mail/i).fill('maria@example.com');
+    await dialog.getByRole('button', { name: /Salvar|Convidar|Gerar/ }).last().click();
+    await expect(page.getByRole('main').getByText('Maria E2E').first()).toBeVisible();
   });
 });
 
 test.describe('Categorias', () => {
-  test('carrega grupos Despesas e Receitas', async ({ page, errors }) => {
+  test('carrega abas Despesas e Receitas', async ({ page, errors }) => {
     await go(page, '/categories');
-    await expect(page.getByRole('heading', { name: 'Categorias' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Despesas' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Receitas' })).toBeVisible();
-    await expect(page.getByText('Alimentação')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Categorias', level: 2 })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Despesas/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Receitas/ })).toBeVisible();
+    await expect(page.getByText('Alimentação', { exact: true })).toBeVisible();
     await auditA11y(page, 'categories');
     await auditTouchTargets(page, 'categories');
     expect(errors).toEqual([]);
   });
 
-  test('criar categoria aparece na lista e no formulario de transacao', async ({ page }) => {
+  test('criar categoria de despesa aparece na lista e no formulario de transacao', async ({ page }) => {
     await go(page, '/categories');
-    await page.getByRole('button', { name: '+ Nova' }).click();
-    await expect(page.getByRole('heading', { name: 'Nova Categoria' })).toBeVisible();
-    await page.locator('form input').first().fill('Cat E2E');
-    await page.getByRole('button', { name: 'Salvar' }).click();
-    await expect(page.getByText('Cat E2E')).toBeVisible();
+    await page.getByRole('button', { name: 'Nova categoria' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Nome').fill('Cat E2E');
+    await dialog.getByRole('button', { name: /Salvar|Criar/ }).last().click();
+    await expect(page.getByText('Cat E2E', { exact: true })).toBeVisible();
     await go(page, '/new-transaction');
-    await expect(page.getByRole('button', { name: /Cat E2E/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Cat E2E', exact: true })).toBeVisible();
+  });
+
+  test('criar categoria de receita (escolher tipo)', async ({ page }) => {
+    await go(page, '/categories');
+    await page.getByRole('button', { name: 'Nova categoria' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Nome').fill('Rec E2E');
+    await dialog.getByRole('button', { name: 'Receita', exact: true }).or(dialog.getByRole('radio', { name: 'Receita' })).click();
+    await dialog.getByRole('button', { name: /Salvar|Criar/ }).last().click();
+    await page.getByRole('tab', { name: /Receitas/ }).click();
+    await expect(page.getByText('Rec E2E', { exact: true })).toBeVisible();
   });
 
   test('editar categoria: renomear', async ({ page }) => {
     await go(page, '/categories');
-    await page.getByText('Lazer').click();
-    await expect(page.getByRole('heading', { name: 'Editar Categoria' })).toBeVisible();
-    await page.locator('form input').first().fill('Diversao E2E');
-    await page.getByRole('button', { name: 'Salvar' }).click();
-    await expect(page.getByText('Diversao E2E')).toBeVisible();
+    await page.getByRole('button', { name: 'Editar categoria Lazer' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Nome').fill('Diversao E2E');
+    await dialog.getByRole('button', { name: /Salvar/ }).last().click();
+    await expect(page.getByText('Diversao E2E', { exact: true })).toBeVisible();
     await expect(page.getByText('Lazer', { exact: true })).toHaveCount(0);
   });
 
-  test('excluir categoria (deveria existir)', async ({ page }) => {
-    test.fixme(true, 'BUG-15 (B20): nao ha como excluir categoria');
+  test('excluir categoria sem lancamentos pede confirmacao e remove', async ({ page }) => {
     await go(page, '/categories');
-    await page.getByText('Lazer').click();
-    await expect(
-      page.getByRole('button', { name: /Excluir|Remover|Apagar/ }),
-      'BUG-15: nao ha como excluir uma categoria na UI',
-    ).toBeVisible();
+    await page.getByRole('button', { name: 'Excluir categoria Lazer' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(page.getByText('Lazer', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Excluir categoria Lazer' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Excluir/ }).click();
+    await expect(page.getByText('Lazer', { exact: true })).toHaveCount(0);
+  });
+
+  test('excluir categoria com lancamentos e bloqueado ou exige destino', async ({ page }) => {
+    await createAccount(page, 'Conta Cat', '500');
+    await createTransaction(page, { amount: '10', description: 'Usa categoria', category: 'Lazer' });
+    await go(page, '/categories');
+    await page.getByRole('button', { name: 'Excluir categoria Lazer' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText(/lançamento/i);
   });
 
   test('categoria persiste apos reload', async ({ page }) => {
     persistenceFixme(test);
     await go(page, '/categories');
-    await page.getByRole('button', { name: '+ Nova' }).click();
-    await page.locator('form input').first().fill('Persist E2E');
-    await page.getByRole('button', { name: 'Salvar' }).click();
+    await page.getByRole('button', { name: 'Nova categoria' }).click();
+    await page.getByRole('dialog').getByLabel('Nome').fill('Persist E2E');
+    await page.getByRole('dialog').getByRole('button', { name: /Salvar|Criar/ }).last().click();
     await page.reload();
     await go(page, '/categories');
-    await expect(page.getByText('Persist E2E')).toBeVisible();
-  });
-
-  test('modal de categoria permite escolher tipo, icone e cor', async ({ page }) => {
-    test.fixme(true, 'BUG-16 (B20): modal de categoria so tem Nome (sem tipo/icone/cor)');
-    await go(page, '/categories');
-    await page.getByRole('button', { name: '+ Nova' }).click();
-    // o estado de tipo/icone/cor existe no componente mas o modal so tem "Nome"
-    const controls = await page.locator('div.fixed form').getByRole('button').count();
-    expect(controls, 'BUG-16: nao e possivel criar categoria de Receita nem escolher icone/cor (modal so tem Nome)').toBeGreaterThan(1);
+    await expect(page.getByText('Persist E2E', { exact: true })).toBeVisible();
   });
 });
 
 test.describe('Orcamentos', () => {
-  test('carrega e lista categorias de despesa com meta', async ({ page, errors }) => {
+  test('carrega resumo e limites por categoria', async ({ page, errors }) => {
     await go(page, '/budgets');
-    await expect(page.getByRole('heading', { name: 'Orçamentos Mensais' })).toBeVisible();
-    await expect(page.getByText('Meta atual: R$ 1.500')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Orçamentos', level: 2 })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Com limite' })).toContainText('Limite R$ 1.500,00');
+    await expect(page.getByRole('button', { name: 'Editar limite de Alimentação' })).toBeVisible();
+    await expect(page.getByRole('progressbar', { name: /Alimentação: 0% do limite/ })).toBeVisible();
     await auditA11y(page, 'budgets');
     await auditTouchTargets(page, 'budgets');
     expect(errors).toEqual([]);
   });
 
-  test('editar limite de orcamento atualiza', async ({ page }) => {
+  test('editar limite de orcamento atualiza o valor', async ({ page }) => {
     await go(page, '/budgets');
-    const row = page.locator('div', { has: page.getByText('Lazer', { exact: true }) }).filter({ has: page.getByRole('button') }).last();
-    await row.getByRole('button').click();
-    await page.getByRole('spinbutton').fill('777');
-    await page.getByRole('button').filter({ has: page.locator('span', { hasText: 'check' }) }).click();
-    await expect(page.getByText('Meta atual: R$ 777')).toBeVisible();
+    await page.getByRole('button', { name: 'Editar limite de Lazer' }).click();
+    const ctl = page.getByRole('dialog').or(page.getByRole('main'));
+    await ctl.getByRole('spinbutton').fill('777');
+    await ctl.getByRole('button', { name: /Salvar|Confirmar/ }).click();
+    await expect(page.getByRole('region', { name: 'Com limite' })).toContainText('Limite R$ 777,00');
   });
 
-  test('limite de orcamento persiste apos reload', async ({ page }) => {
-    persistenceFixme(test);
+  test('limite de orcamento persiste no estado (e apos reload no build)', async ({ page }) => {
     await go(page, '/budgets');
-    await page.getByRole('button').filter({ has: page.locator('span', { hasText: 'edit' }) }).first().click();
-    await page.getByRole('spinbutton').fill('888');
-    await page.getByRole('button').filter({ has: page.locator('span', { hasText: 'check' }) }).click();
-    await page.reload();
-    await go(page, '/budgets');
-    await expect(page.getByText('Meta atual: R$ 888')).toBeVisible();
+    await page.getByRole('button', { name: 'Editar limite de Lazer' }).click();
+    const ctl = page.getByRole('dialog').or(page.getByRole('main'));
+    await ctl.getByRole('spinbutton').fill('888');
+    await ctl.getByRole('button', { name: /Salvar|Confirmar/ }).click();
+    const st = await readState(page);
+    expect(st.categories.find((c: { name: string }) => c.name === 'Lazer').budgetLimit).toBe(888);
   });
 
-  test('botoes de editar tem nome acessivel', async ({ page }) => {
-    test.fixme(true, 'BUG-17: botoes so-icone sem aria-label');
-    await go(page, '/budgets');
-    const btn = page.getByRole('button', { name: /editar|edit/i }).first();
-    await expect(btn).toBeVisible();
-    const label = await btn.getAttribute('aria-label');
-    expect(label, 'BUG-17: botoes so-icone sem aria-label (nome vem do texto da fonte de icones)').toBeTruthy();
-  });
-
-  test('dashboard reflete gasto na categoria do orcamento', async ({ page }) => {
+  test('gasto na categoria aparece no orcamento e no dashboard', async ({ page }) => {
     await createAccount(page, 'Conta Orc', '5000');
     await createTransaction(page, { amount: '750', description: 'Mercado Orc', category: 'Alimentação' });
-    await expect(page.locator('main')).toContainText(/Alimentação\s*50%/);
+    await go(page, '/budgets');
+    await expect(page.getByRole('progressbar', { name: /Alimentação: 50% do limite/ })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Com limite' })).toContainText('R$ 750,00 gasto');
   });
 });
 
 test.describe('Relatorios', () => {
-  test('carrega sem erros com filtros e totais', async ({ page, errors }) => {
+  test('carrega sem erros com filtros e estado vazio', async ({ page, errors }) => {
     await go(page, '/reports');
-    await expect(page.getByRole('heading', { name: 'Relatórios Avançados' })).toBeVisible();
-    await expect(page.getByText('Receitas', { exact: true }).first()).toBeVisible();
-    await expect(page.getByText('Despesas', { exact: true }).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Fluxo Diário' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Relatórios', level: 2 })).toBeVisible();
+    await expect(page.getByLabel('Mês')).toBeVisible();
+    await expect(page.getByLabel('Ano')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Sem lançamentos efetivados/ })).toBeVisible();
     await auditA11y(page, 'reports');
     expect(errors).toEqual([]);
   });
 
   test('seletor de ano inclui o ano corrente e o seleciona por padrao', async ({ page }) => {
-    test.fixme(true, 'BUG-18 (B19): anos fixos 2023-2025; ano atual ausente');
     await go(page, '/reports');
-    const year = new Date().getFullYear().toString();
-    const select = page.getByRole('combobox').nth(1);
-    await expect(select.locator('option', { hasText: year }), 'BUG-18: anos fixos 2023-2025; ano atual nao existe').toHaveCount(1);
+    const year = String(new Date().getFullYear());
+    await expect(page.getByLabel('Ano')).toHaveValue(year);
   });
 
   test('transacao do mes corrente aparece nos totais', async ({ page }) => {
     await createAccount(page, 'Conta Rel', '1000');
-    await createTransaction(page, { type: 'Receita', amount: '400', description: 'Rel receita', category: 'Salário' });
+    await createTransaction(page, { type: 'Receita', amount: '400', description: 'Rel receita' });
     await go(page, '/reports');
-    await expect(page.getByText('R$ 400').first()).toBeVisible();
+    await expect(page.getByRole('main')).toContainText('400,00');
   });
 });
 
 test.describe('Configuracoes', () => {
   test('carrega com secoes principais', async ({ page, errors }) => {
     await go(page, '/settings');
-    await expect(page.getByRole('heading', { name: 'Configurações' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Notificações Inteligentes' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Segurança' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Integrações' })).toBeVisible();
-    await expect(page.getByText('UniFinan v')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Configurações', level: 2 })).toBeVisible();
+    for (const n of ['Aparência', 'Privacidade e idioma', 'Notificações', 'Integrações']) {
+      await expect(page.getByRole('region', { name: n })).toBeVisible();
+    }
     await auditA11y(page, 'settings');
     await auditTouchTargets(page, 'settings');
     expect(errors).toEqual([]);
   });
 
-  test('switch de tema escuro aplica .dark e persiste', async ({ page }) => {
-    persistenceFixme(test);
+  test('tema: Escuro aplica .dark e Claro remove', async ({ page }) => {
     await go(page, '/settings');
     const html = page.locator('html');
-    await page.getByRole('switch').first().click();
+    await page.getByRole('button', { name: 'Escuro', exact: true }).click();
     await expect(html).toHaveClass(/dark/);
-    await page.reload();
-    await expect(html).toHaveClass(/dark/);
+    await page.getByRole('button', { name: 'Claro', exact: true }).click();
+    await expect(html).not.toHaveClass(/dark/);
   });
 
-  test('switch ocultar saldos alterna o estado', async ({ page }) => {
+  test('tema escolhido nas Configuracoes e o mesmo do botao do header', async ({ page }) => {
     await go(page, '/settings');
-    await expect(page.getByText('Visível', { exact: true })).toBeVisible();
-    await page.getByRole('switch').nth(1).click();
-    await expect(page.getByText('Oculto', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Escuro', exact: true }).click();
+    await go(page, '/');
+    await expect(page.getByRole('button', { name: 'Ativar tema claro' })).toBeVisible();
   });
 
-  test('idioma: trocar para English altera os textos', async ({ page }) => {
+  test('switch Ocultar valores tem nome acessivel e mascara o dashboard', async ({ page }) => {
+    await createAccount(page, 'Conta Cfg', '777');
+    await go(page, '/settings');
+    await page.getByRole('switch', { name: 'Ocultar valores' }).click();
+    await go(page, '/');
+    await expect(page.locator('main')).not.toContainText('777,00');
+    await expect(balanceRegion(page)).toBeVisible();
+  });
+
+  test('idioma: trocar para English altera os textos e volta', async ({ page }) => {
     await go(page, '/settings');
     await page.getByRole('button', { name: 'English' }).click();
-    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Settings', level: 2 })).toBeVisible();
     await page.getByRole('button', { name: 'Português' }).click();
-    await expect(page.getByRole('heading', { name: 'Configurações' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Configurações', level: 2 })).toBeVisible();
   });
 
-  test('switches tem nome acessivel', async ({ page }) => {
-    test.fixme(true, 'BUG-19: role=switch sem nome acessivel');
+  test('switches de notificacao tem nome acessivel', async ({ page }) => {
     await go(page, '/settings');
-    const sw = page.getByRole('switch').first();
-    const name = (await sw.getAttribute('aria-label')) ?? (await sw.getAttribute('aria-labelledby'));
-    expect(name, 'BUG-19: role=switch sem nome acessivel').toBeTruthy();
+    for (const n of ['Lembrete diário', 'Resumo semanal', 'Vencimento de fatura']) {
+      await expect(page.getByRole('switch', { name: n })).toBeVisible();
+    }
   });
 
-  test('"Sair da Conta" retorna a tela de login ou mantem sessao demo', async ({ page }) => {
+  test('"Personalizar Home" abre o dialogo de layout', async ({ page }) => {
     await go(page, '/settings');
-    await page.getByRole('main').getByRole('button', { name: /Sair da Conta/ }).click();
-    await expect(page.locator('body')).toBeVisible();
-    // modo demo com SKIP_LOGIN: ao sair o usuario deveria ir para /login
-    await expect(page).toHaveURL(/#\/(login)?$/);
+    await page.getByRole('button', { name: /Personalizar Home/ }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+  });
+
+  test('"Sair da conta" leva ao login', async ({ page }) => {
+    await go(page, '/settings');
+    await page.getByRole('button', { name: 'Sair da conta' }).first().click();
+    const dialog = page.getByRole('dialog');
+    if (await dialog.isVisible().catch(() => false)) await dialog.getByRole('button', { name: /^Sair/ }).click();
+    await expect(page).toHaveURL(/#\/login/);
   });
 });

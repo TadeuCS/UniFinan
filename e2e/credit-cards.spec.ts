@@ -1,108 +1,111 @@
 import { test, expect, go, auditA11y, auditTouchTargets } from './fixtures';
-import { createAccount, persistenceFixme, selectByText } from './helpers';
+import { createAccount, createCard, fillAndSubmitTransaction, persistenceFixme } from './helpers';
 
 test.describe('Cartoes de credito', () => {
-  test('formulario de novo cartao carrega sem erros', async ({ page, errors }) => {
+  test('lista vazia: estado vazio leva ao cadastro', async ({ page, errors }) => {
+    await go(page, '/cards');
+    await expect(page.getByRole('heading', { name: 'Cartões de crédito', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nenhum cartão ainda' })).toBeVisible();
+    await auditA11y(page, 'cards');
+    expect(errors).toEqual([]);
+    await page.getByRole('button', { name: 'Cadastrar primeiro cartão' }).click();
+    await expect(page).toHaveURL(/#\/new-credit-card$/);
+  });
+
+  test('formulario de novo cartao carrega com labels e previa', async ({ page, errors }) => {
     await go(page, '/new-credit-card');
-    await expect(page.getByRole('heading', { name: 'Novo Cartão de Crédito' })).toBeVisible();
-    await expect(page.getByPlaceholder('Ex: Nubank, Azul Visa...')).toBeVisible();
-    await expect(page.getByRole('button', { name: /Roxo/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Cadastrar Cartão' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Novo cartão de crédito' })).toBeVisible();
+    await expect(page.getByLabel('Apelido do cartão')).toBeVisible();
+    await expect(page.getByLabel(/Limite total/)).toBeVisible();
+    await expect(page.getByLabel('Dia de fechamento')).toBeVisible();
+    await expect(page.getByLabel('Dia de vencimento')).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Cor do cartão' })).toBeVisible();
+    await page.getByLabel('Apelido do cartão').fill('Previa E2E');
+    await expect(page.getByRole('img', { name: /Prévia do cartão Previa E2E/ })).toBeVisible();
     await auditA11y(page, 'credit-card-form');
     await auditTouchTargets(page, 'credit-card-form');
     expect(errors).toEqual([]);
   });
 
+  test('sem conta: orienta a cadastrar conta antes do cartao', async ({ page }) => {
+    await go(page, '/new-credit-card');
+    await page.getByLabel('Apelido do cartão').fill('Sem Conta');
+    await page.getByLabel(/Limite total/).fill('1000');
+    await page.getByRole('button', { name: 'Cadastrar cartão' }).click();
+    await expect(page).toHaveURL(/#\/new-credit-card$/);
+    await expect(page.getByRole('alert').filter({ hasText: 'Crie uma conta primeiro' })).toBeVisible();
+  });
+
   test('criar cartao vinculado a uma conta: aparece em /cards', async ({ page }) => {
     await createAccount(page, 'Conta Cartao', '1000');
-    await go(page, '/new-credit-card');
-    await page.getByPlaceholder('Ex: Nubank, Azul Visa...').fill('Cartao E2E');
-    await page.getByRole('button', { name: /Roxo/ }).click();
-    await page.getByRole('spinbutton').fill('5000');
-    await page.getByRole('button', { name: 'Cadastrar Cartão' }).click();
-    await expect(page).toHaveURL(/#\/$/);
-    await go(page, '/cards');
-    await expect(page.getByText('Cartao E2E')).toBeVisible();
+    await createCard(page, 'Cartao E2E', '5000');
+    const card = page.getByRole('link', { name: /Cartao E2E/ });
+    await expect(card).toContainText('5.000,00');
+    await expect(card).toContainText('Vence 10');
   });
 
   test('cartao criado persiste apos reload', async ({ page }) => {
     persistenceFixme(test);
     await createAccount(page, 'Conta Cartao', '1000');
-    await go(page, '/new-credit-card');
-    await page.getByPlaceholder('Ex: Nubank, Azul Visa...').fill('Cartao Persist');
-    await page.getByRole('spinbutton').fill('5000');
-    await page.getByRole('button', { name: 'Cadastrar Cartão' }).click();
+    await createCard(page, 'Cartao Persist');
     await page.reload();
     await go(page, '/cards');
-    await expect(page.getByText('Cartao Persist')).toBeVisible();
+    await expect(page.getByRole('link', { name: /Cartao Persist/ })).toBeVisible();
   });
 
-  test('despesa no cartao aparece como Credito no extrato e nao reduz saldo da conta', async ({ page }) => {
+  test('link do cartao abre a edicao (rota existente)', async ({ page }) => {
     await createAccount(page, 'Conta Cartao', '1000');
-    await go(page, '/new-credit-card');
-    await page.getByPlaceholder('Ex: Nubank, Azul Visa...').fill('Cartao Compra');
-    await page.getByRole('spinbutton').fill('5000');
-    await page.getByRole('button', { name: 'Cadastrar Cartão' }).click();
-    await go(page, '/new-transaction');
-    await page.getByRole('spinbutton').fill('200');
-    await page.getByPlaceholder('Ex: Mercado, Uber...').fill('Compra no cartao');
-    await selectByText(page.getByRole('combobox'), 'Cartao Compra');
-    await page.getByRole('button', { name: 'Confirmar Despesa' }).click();
-    await go(page, '/transactions');
-    await expect(page.getByText('Compra no cartao')).toBeVisible();
-    await expect(page.getByText('Crédito', { exact: true })).toBeVisible();
-    await go(page, '/');
-    await expect(page.getByRole('heading', { level: 2 }).filter({ hasText: /1\.000,00/ })).toBeVisible();
+    await createCard(page, 'Cartao Link');
+    await page.getByRole('link', { name: /Cartao Link/ }).click();
+    await expect(page).toHaveURL(/#\/edit-credit-card\/.+/);
+    await expect(page.getByLabel('Apelido do cartão')).toHaveValue('Cartao Link');
   });
 
-  test('nao cadastra cartao sem conta: orientacao clara ao usuario', async ({ page }) => {
-    test.fixme(true, 'BUG-14: mensagem generica; nao diz que falta cadastrar uma conta');
-    await go(page, '/new-credit-card');
-    await page.getByPlaceholder('Ex: Nubank, Azul Visa...').fill('Sem Conta');
-    await page.getByRole('spinbutton').fill('1000');
-    let alertMsg = '';
-    page.once('dialog', async (d) => {
-      alertMsg = d.message();
-      await d.accept();
-    });
-    await page.getByRole('button', { name: 'Cadastrar Cartão' }).click();
-    await expect(page).toHaveURL(/#\/new-credit-card$/);
-    expect(alertMsg, 'BUG-14: mensagem generica; nao diz que falta cadastrar uma conta').toMatch(/conta/i);
+  test('"Novo cartao" na lista leva ao formulario', async ({ page }) => {
+    await createAccount(page, 'Conta Cartao', '1000');
+    await createCard(page, 'Cartao A');
+    await page.getByRole('button', { name: 'Novo cartão' }).click();
+    await expect(page.getByRole('heading', { name: 'Novo cartão de crédito' })).toBeVisible();
   });
 
   test('editar cartao: renomear e salvar', async ({ page }) => {
-    // o botao Salvar fica numa barra fixa animada; dispatchEvent evita o espera de "stable" (ver B21)
     await createAccount(page, 'Conta Cartao', '1000');
-    await go(page, '/new-credit-card');
-    await page.getByPlaceholder('Ex: Nubank, Azul Visa...').fill('Cartao Antigo');
-    await page.getByRole('spinbutton').fill('1000');
-    await page.getByRole('button', { name: 'Cadastrar Cartão' }).click();
-    const id = await page.evaluate(() => JSON.parse(localStorage.getItem('finance_app_state_v4') || '{}').creditCards?.[0]?.id);
-    expect(id).toBeTruthy();
-    await go(page, `/edit-credit-card/${id}`);
-    await expect(page.getByPlaceholder('Ex: Nubank, Azul Visa...')).toHaveValue('Cartao Antigo');
-    await page.getByPlaceholder('Ex: Nubank, Azul Visa...').fill('Cartao Novo');
-    await page.getByRole('button', { name: 'Salvar', exact: true }).dispatchEvent('click');
+    await createCard(page, 'Cartao Antigo', '1000');
+    await page.getByRole('link', { name: /Cartao Antigo/ }).click();
+    await page.getByLabel('Apelido do cartão').fill('Cartao Novo');
+    await page.getByRole('button', { name: /^Salvar/ }).first().click();
     await go(page, '/cards');
-    await expect(page.getByText('Cartao Novo')).toBeVisible();
+    await expect(page.getByRole('link', { name: /Cartao Novo/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Cartao Antigo/ })).toHaveCount(0);
   });
 
-  test('lista /cards: links levam as rotas existentes', async ({ page }) => {
-    test.fixme(true, 'BUG-02 (B2): link do cartao aponta para #/edit-card/:id (rota inexistente)');
+  test('compra no cartao entra na fatura atual', async ({ page }) => {
     await createAccount(page, 'Conta Cartao', '1000');
-    await go(page, '/new-credit-card');
-    await page.getByPlaceholder('Ex: Nubank, Azul Visa...').fill('Cartao Link');
-    await page.getByRole('spinbutton').fill('1000');
-    await page.getByRole('button', { name: 'Cadastrar Cartão' }).click();
+    await createCard(page, 'Cartao Compra');
+    await go(page, '/new-transaction');
+    await fillAndSubmitTransaction(page, { amount: '200', description: 'Compra no cartao', from: 'Cartao Compra' });
     await go(page, '/cards');
-    await page.getByRole('link', { name: /Cartao Link/ }).click();
-    await expect(page.getByPlaceholder('Ex: Nubank, Azul Visa...'), 'BUG-02: link aponta para #/edit-card/:id (inexistente)').toHaveValue('Cartao Link');
+    await expect(page.getByRole('link', { name: /Cartao Compra/ })).toContainText('200,00');
   });
 
-  test('botao "+ Novo Cartao" leva ao formulario', async ({ page }) => {
-    test.fixme(true, 'BUG-02 (B2): link "+ Novo Cartao" aponta para #/add-card (rota inexistente)');
+  test('importar fatura em PDF a partir de /cards', async ({ page }) => {
     await go(page, '/cards');
-    await page.getByRole('link', { name: '+ Novo Cartão' }).click();
-    await expect(page.getByRole('heading', { name: 'Novo Cartão de Crédito' }), 'BUG-02: link aponta para #/add-card (inexistente)').toBeVisible();
+    await page.getByRole('button', { name: 'Importar fatura em PDF' }).click();
+    await expect(page).toHaveURL(/#\/import-invoice/);
+  });
+
+  test('barra de acoes fixa do cartao nao cobre o menu lateral (desktop)', async ({ page }) => {
+    test.skip((page.viewportSize()?.width ?? 0) < 768, 'apenas desktop');
+    await createAccount(page, 'Conta Cartao', '1000');
+    await createCard(page, 'Cartao Barra');
+    await page.getByRole('link', { name: /Cartao Barra/ }).click();
+    const save = page.getByRole('button', { name: /^Salvar/ }).first();
+    await expect(save).toBeVisible();
+    const sidebar = await page.getByRole('navigation', { name: 'Menu' }).boundingBox();
+    const box = await save.boundingBox();
+    expect(box!.x, 'botao Salvar deve ficar a direita do menu lateral').toBeGreaterThanOrEqual(sidebar!.x + sidebar!.width - 1);
+    // o menu continua clicavel
+    await page.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: /^Contas/ }).click();
+    await expect(page).toHaveURL(/#\/accounts$/);
   });
 });

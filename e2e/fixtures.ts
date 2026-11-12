@@ -82,7 +82,7 @@ export function parseBRL(text: string): number {
 /** Abre o drawer lateral no mobile (no desktop a sidebar ja esta visivel). */
 export async function openMenu(page: Page) {
   if (isMobile(page)) {
-    await page.getByRole('button', { name: 'Abrir menu lateral' }).click();
+    await page.getByRole('button', { name: 'Abrir menu' }).click();
   }
 }
 

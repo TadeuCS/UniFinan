@@ -11,56 +11,51 @@ const SEED_GOAL = {
   icon: 'flight',
 };
 
-test.describe('Metas / Sonhos', () => {
-  test('estado vazio carrega sem quebrar a tela', async ({ page, errors }) => {
+test.describe('Metas', () => {
+  test('estado vazio carrega sem quebrar a tela e oferece criar meta', async ({ page, errors }) => {
     await go(page, '/goals');
-    await expect(page.getByRole('heading', { name: 'Sonhos & Metas' })).toBeVisible();
-    await expect(page.getByText('Nenhum sonho registrado')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Metas', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Crie sua primeira meta' })).toBeVisible();
+    await auditA11y(page, 'goals-empty');
     expect(errors).toEqual([]);
   });
 
   test('criar a primeira meta pela UI (sem seed) aparece na lista', async ({ page }) => {
     await go(page, '/goals');
-    await page.getByRole('button', { name: /Novo Sonho/ }).click();
-    const modal = page.locator('div.fixed');
-    const inputs = modal.locator('input:visible');
-    await inputs.nth(0).fill('Casa E2E');
-    await inputs.nth(1).fill('50000');
-    await inputs.nth(2).fill('1000');
-    await inputs.nth(3).fill('2030-12-31');
-    await modal.locator('button[type="submit"]').click();
-    await expect(page.getByRole('heading', { name: 'Casa E2E' })).toBeVisible();
+    await page.getByRole('button', { name: 'Criar meta' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nova meta' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel('Nome da meta').fill('Casa E2E');
+    await dialog.getByLabel(/Valor alvo/).fill('50000');
+    await dialog.getByLabel(/Quanto guardar por mês/).fill('1000');
+    await dialog.getByLabel('Prazo').fill('2030-12-31');
+    await dialog.getByRole('button', { name: 'Criar meta' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('Casa E2E').first()).toBeVisible();
+  });
+
+  test('dialogo "Nova meta" valida campos obrigatorios e fecha com Esc', async ({ page }) => {
+    await go(page, '/goals');
+    await page.getByRole('button', { name: 'Criar meta' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nova meta' });
+    await dialog.getByRole('button', { name: 'Criar meta' }).click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
   });
 
   test('com meta existente a tela renderiza progresso e valores', async ({ page, errors }) => {
     await seedState(page, { goals: [SEED_GOAL] });
     await go(page, '/goals');
-    await expect(page.getByRole('heading', { name: 'Sonhos & Metas' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Viagem E2E' })).toBeVisible();
-    await expect(page.getByText('25%')).toBeVisible();
-    await expect(page.getByText(/Guardado: R\$ 2\.500/)).toBeVisible();
-    await expect(page.getByText(/Meta: R\$ 10\.000/)).toBeVisible();
+    await expect(page.getByText('Viagem E2E').first()).toBeVisible();
+    await expect(page.getByRole('main')).toContainText('25%');
+    await expect(page.getByRole('main')).toContainText('2.500');
+    await expect(page.getByRole('main')).toContainText('10.000');
     await auditA11y(page, 'goals');
     expect(errors).toEqual([]);
   });
 
-  test('novo sonho: formulario e simulacao (com meta seed para a tela renderizar)', async ({ page }) => {
-    await seedState(page, { goals: [SEED_GOAL] });
-    await go(page, '/goals');
-    await page.getByRole('button', { name: /Novo Sonho/ }).click();
-    const modal = page.locator('div.fixed');
-    await expect(modal.getByRole('heading').first()).toBeVisible();
-    const inputs = modal.locator('input:visible');
-    await inputs.nth(0).fill('Carro E2E');
-    await inputs.nth(1).fill('12000');
-    await inputs.nth(2).fill('1000');
-    await inputs.nth(3).fill('2027-12-31');
-    await expect(modal.getByText(/você realiza seu sonho em 12 meses/)).toBeVisible();
-    await modal.locator('button[type="submit"]').click();
-    await expect(page.getByRole('heading', { name: 'Carro E2E' })).toBeVisible();
-  });
-
-  test('investir em meta move saldo entre contas e atualiza progresso', async ({ page }) => {
+  test('aporte em meta debita a conta de origem, credita o destino e atualiza o progresso', async ({ page }) => {
     await seedState(page, {
       goals: [SEED_GOAL],
       accounts: [
@@ -69,20 +64,23 @@ test.describe('Metas / Sonhos', () => {
       ],
     });
     await go(page, '/goals');
-    await page.getByRole('button', { name: /Investir/ }).click();
-    const modal = page.locator('div.fixed');
-    await modal.getByRole('spinbutton').fill('500');
-    const selects = modal.locator('select');
-    await selects.nth(0).selectOption('c1');
-    await selects.nth(1).selectOption('i1');
-    await modal.locator('button[type="submit"]').click();
-    await expect(page.getByText('30%')).toBeVisible();
+    await page.getByRole('button', { name: /Aportar|Investir|Guardar/ }).first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('spinbutton').first().fill('500');
+    await dialog.getByRole('combobox').nth(0).selectOption('c1');
+    await dialog.getByRole('combobox').nth(1).selectOption('i1');
+    await dialog.getByRole('button', { name: /Aportar|Investir|Guardar|Confirmar/ }).last().click();
+    await expect(page.getByRole('main')).toContainText('30%');
+    await go(page, '/accounts');
+    await expect(page.getByRole('link', { name: /Corrente E2E/ })).toContainText('500,00');
+    await expect(page.getByRole('link', { name: /Invest E2E/ })).toContainText('500,00');
   });
 
-  test('sem conta de investimento, orienta o usuario ao investir', async ({ page }) => {
+  test('sem conta de investimento/poupanca, orienta o usuario ao aportar', async ({ page }) => {
     await seedState(page, { goals: [SEED_GOAL] });
     await go(page, '/goals');
-    await page.getByRole('button', { name: /Investir/ }).click();
-    await expect(page.getByText(/conta de investimento|poupança/i).first()).toBeVisible();
+    await page.getByRole('button', { name: /Aportar|Investir|Guardar/ }).first().click();
+    await expect(page.getByRole('dialog')).toContainText(/investimento|poupança/i);
   });
 });

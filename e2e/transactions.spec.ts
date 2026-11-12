@@ -5,12 +5,18 @@ test.describe('Extrato (lista de transacoes)', () => {
   test('carrega vazio sem erros', async ({ page, errors }) => {
     await go(page, '/transactions');
     await expect(page.getByRole('heading', { name: 'Extrato Completo' })).toBeVisible();
-    await expect(page.getByText('Nenhuma transação encontrada.')).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Buscar...' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nenhuma transação ainda' })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Buscar transações' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Filtrar transações' })).toBeVisible();
     await auditA11y(page, 'transactions');
     await auditTouchTargets(page, 'transactions');
     expect(errors).toEqual([]);
+  });
+
+  test('estado vazio leva a nova transacao', async ({ page }) => {
+    await go(page, '/transactions');
+    await page.getByRole('button', { name: 'Nova transação' }).click();
+    await expect(page).toHaveURL(/#\/new-transaction$/);
   });
 
   test.describe('com dados', () => {
@@ -22,52 +28,61 @@ test.describe('Extrato (lista de transacoes)', () => {
       await go(page, '/transactions');
     });
 
-    test('lista todas as transacoes criadas', async ({ page }) => {
-      for (const d of ['Padaria E2E', 'Uber E2E', 'Freela E2E']) await expect(page.getByText(d)).toBeVisible();
+    const row = (page: import('@playwright/test').Page, text: string) => page.getByRole('button', { name: new RegExp(text) });
+
+    test('lista agrupada por dia com totais do mes', async ({ page }) => {
+      await expect(page.getByRole('heading', { name: /^Hoje/ })).toBeVisible();
+      for (const d of ['Padaria E2E', 'Uber E2E', 'Freela E2E']) await expect(row(page, d)).toBeVisible();
+      await expect(page.getByText('Entradas no mês').locator('..')).toContainText('900,00');
+      await expect(page.getByText('Saídas no mês').locator('..')).toContainText('80,00');
+    });
+
+    test('linha da transacao e um botao acessivel por teclado', async ({ page }) => {
+      const r = row(page, 'Padaria E2E');
+      await r.focus();
+      await expect(r).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(/#\/edit-transaction\/.+/);
     });
 
     test('busca filtra por descricao', async ({ page }) => {
-      await page.getByRole('textbox', { name: 'Buscar...' }).fill('uber');
-      await expect(page.getByText('Uber E2E')).toBeVisible();
-      await expect(page.getByText('Padaria E2E')).toHaveCount(0);
-      await page.getByRole('textbox', { name: 'Buscar...' }).fill('zzz');
-      await expect(page.getByText('Nenhuma transação encontrada.')).toBeVisible();
+      const box = page.getByRole('searchbox', { name: 'Buscar transações' });
+      await box.fill('uber');
+      await expect(row(page, 'Uber E2E')).toBeVisible();
+      await expect(row(page, 'Padaria E2E')).toHaveCount(0);
+      await box.fill('zzz');
+      await expect(row(page, 'Uber E2E')).toHaveCount(0);
     });
 
-    test('modal de filtros: filtra por valor minimo e limpa', async ({ page }) => {
+    test('filtros rapidos: Entradas, Saidas, Todas', async ({ page }) => {
+      const group = page.getByRole('group', { name: 'Tipo de transação' });
+      await group.getByRole('button', { name: 'Entradas' }).click();
+      await expect(row(page, 'Freela E2E')).toBeVisible();
+      await expect(row(page, 'Uber E2E')).toHaveCount(0);
+      await group.getByRole('button', { name: 'Saídas' }).click();
+      await expect(row(page, 'Uber E2E')).toBeVisible();
+      await expect(row(page, 'Freela E2E')).toHaveCount(0);
+      await group.getByRole('button', { name: 'Todas' }).click();
+      await expect(row(page, 'Freela E2E')).toBeVisible();
+    });
+
+    test('modal de filtros: abre como dialogo, filtra por valor minimo e fecha com Esc', async ({ page }) => {
       await page.getByRole('button', { name: 'Filtrar transações' }).click();
-      await expect(page.getByRole('heading', { name: /Filtros/i })).toBeVisible();
-      await page.getByPlaceholder('Mín').fill('100');
-      await page.getByRole('button', { name: 'Aplicar' }).click();
-      await expect(page.getByText('Freela E2E')).toBeVisible();
-      await expect(page.getByText('Uber E2E')).toHaveCount(0);
-      await page.getByRole('button', { name: 'Limpar' }).first().click();
-      await expect(page.getByText('Uber E2E')).toBeVisible();
-    });
-
-    test('modal de filtros: filtra por categoria', async ({ page }) => {
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      await dialog.getByLabel(/Mín/i).fill('100');
+      await dialog.getByRole('button', { name: /Aplicar/ }).click();
+      await expect(row(page, 'Freela E2E')).toBeVisible();
+      await expect(row(page, 'Uber E2E')).toHaveCount(0);
       await page.getByRole('button', { name: 'Filtrar transações' }).click();
-      await page.locator('select').nth(1).selectOption({ label: 'Transporte' });
-      await page.getByRole('button', { name: 'Aplicar' }).click();
-      await expect(page.getByText('Uber E2E')).toBeVisible();
-      await expect(page.getByText('Padaria E2E')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
     });
 
-    test('modal de filtros fecha pelo botao fechar com nome acessivel', async ({ page }) => {
-      await page.getByRole('button', { name: 'Filtrar transações' }).click();
-      await expect(page.getByRole('button', { name: /fechar|close/i }), 'BUG-09: botao X dos modais sem aria-label').toBeVisible();
-    });
-
-    test('linha da transacao e acessivel por teclado (role/link)', async ({ page }) => {
-      test.fixme(true, 'BUG-10: linhas do extrato sao <div onClick> sem role/tabindex');
-      // BUG-10: linhas sao <div onClick> sem role/tabindex
-      const row = page.getByRole('link', { name: /Padaria E2E/ }).or(page.getByRole('button', { name: /Padaria E2E/ }));
-      await expect(row).toBeVisible();
-    });
-
-    test('clicar na transacao abre edicao', async ({ page }) => {
-      await page.getByText('Padaria E2E').click();
+    test('clicar na transacao abre edicao com os dados', async ({ page }) => {
+      await row(page, 'Padaria E2E').click();
       await expect(page).toHaveURL(/#\/edit-transaction\/.+/);
+      await expect(page.getByLabel('Descrição')).toHaveValue('Padaria E2E');
     });
   });
 });

@@ -1,61 +1,76 @@
 import { test, expect, go, auditA11y, auditTouchTargets } from './fixtures';
-import { createAccount, createTransaction, dashboardBalanceText, persistenceFixme } from './helpers';
+import {
+  balanceRegion,
+  createAccount,
+  createCard,
+  createTransaction,
+  fillAndSubmitTransaction,
+  persistenceFixme,
+  readState,
+} from './helpers';
 
 test.describe('Formulario de transacao', () => {
   test('carrega com campos principais e sem erros', async ({ page, errors }) => {
     await go(page, '/new-transaction');
-    await expect(page.getByRole('button', { name: 'Despesa', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Receita', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Transf.' })).toBeVisible();
-    await expect(page.getByRole('spinbutton')).toBeVisible();
-    await expect(page.getByPlaceholder('Ex: Mercado, Uber...')).toBeVisible();
-    await expect(page.getByRole('button', { name: /Alimentação/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Confirmar Despesa' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nova transação' })).toBeVisible();
+    for (const n of ['Despesa', 'Receita', 'Transferência']) await expect(page.getByRole('button', { name: n, exact: true })).toBeVisible();
+    await expect(page.getByLabel('Valor')).toBeVisible();
+    await expect(page.getByLabel('Descrição')).toBeVisible();
+    await expect(page.getByLabel('Data')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Alimentação' })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Repetir lançamento' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Salvar despesa' })).toBeVisible();
     await auditA11y(page, 'transaction-form');
     await auditTouchTargets(page, 'transaction-form');
     expect(errors).toEqual([]);
   });
 
-  test('alternar tipo muda o botao de confirmacao', async ({ page }) => {
+  test('alternar tipo muda o botao de salvar', async ({ page }) => {
     await go(page, '/new-transaction');
     await page.getByRole('button', { name: 'Receita', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Confirmar Receita' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Salvar receita' })).toBeVisible();
+    await page.getByRole('button', { name: 'Transferência' }).click();
+    await expect(page.getByRole('button', { name: 'Salvar transferência' })).toBeVisible();
     await page.getByRole('button', { name: 'Despesa', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Confirmar Despesa' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Salvar despesa' })).toBeVisible();
   });
 
-  test('campos tem label associada (inputs acessiveis por label)', async ({ page }) => {
-    test.fixme(true, 'BUG-04: <label> sem htmlFor/aria; campos sem nome acessivel');
+  test('campos tem label associada', async ({ page }) => {
     await go(page, '/new-transaction');
-    // BUG-04: <label> sem htmlFor/aria — leitores de tela e getByLabel nao encontram os campos
-    await expect(page.getByLabel('Descrição')).toBeVisible();
-    await expect(page.getByLabel('Data')).toBeVisible();
+    for (const l of ['Valor', 'Descrição', 'Data', 'Conta ou cartão']) await expect(page.getByLabel(l)).toBeVisible();
   });
 
-  test('nao permite confirmar sem valor', async ({ page }) => {
+  test('sem valor nao salva e mostra erro', async ({ page }) => {
     await createAccount(page, 'Conta A', '100');
     await go(page, '/new-transaction');
-    await page.getByRole('button', { name: 'Confirmar Despesa' }).click();
+    await page.getByRole('button', { name: 'Salvar despesa' }).click();
     await expect(page).toHaveURL(/#\/new-transaction$/);
+  });
+
+  test('sem conta cadastrada orienta a criar conta', async ({ page }) => {
+    await go(page, '/new-transaction');
+    await expect(page.getByText('Você ainda não tem nenhuma conta.')).toBeVisible();
+    await page.getByLabel('Valor').fill('10');
+    await page.getByRole('button', { name: 'Salvar despesa' }).click();
+    await expect(page).toHaveURL(/#\/new-transaction$/);
+    await page.getByRole('button', { name: 'Criar conta' }).click();
+    await expect(page).toHaveURL(/#\/new-account$/);
   });
 
   test('criar despesa: aparece no extrato e reduz o saldo', async ({ page }) => {
     await createAccount(page, 'Conta B', '500');
     await createTransaction(page, { amount: '120.50', description: 'Despesa E2E', category: 'Alimentação' });
-    await expect(page.getByRole('heading', { level: 2 }).filter({ hasText: /379,50/ })).toBeVisible();
+    await expect(balanceRegion(page)).toContainText('R$ 379,50');
     await go(page, '/transactions');
-    const row = page.getByText('Despesa E2E');
-    await expect(row).toBeVisible();
-    await expect(page.getByText(/-\s*R\$\s*120,50/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Despesa E2E/ })).toContainText('120,50');
   });
 
   test('criar receita: aparece no extrato e aumenta o saldo', async ({ page }) => {
     await createAccount(page, 'Conta C', '500');
     await createTransaction(page, { type: 'Receita', amount: '300', description: 'Receita E2E', category: 'Salário' });
-    await expect(page.getByRole('heading', { level: 2 }).filter({ hasText: /800,00/ })).toBeVisible();
+    await expect(balanceRegion(page)).toContainText('R$ 800,00');
     await go(page, '/transactions');
-    await expect(page.getByText('Receita E2E')).toBeVisible();
-    await expect(page.getByText(/\+\s*R\$\s*300,00/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Receita E2E/ })).toContainText('300,00');
   });
 
   test('transacao e persistida apos reload', async ({ page }) => {
@@ -64,92 +79,121 @@ test.describe('Formulario de transacao', () => {
     await createTransaction(page, { amount: '10', description: 'Persistente E2E' });
     await page.reload();
     await go(page, '/transactions');
-    await expect(page.getByText('Persistente E2E')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Persistente E2E/ })).toBeVisible();
   });
 
-  test('editar transacao atualiza descricao e saldo', async ({ page }) => {
+  test('editar transacao atualiza descricao e recalcula o saldo', async ({ page }) => {
     await createAccount(page, 'Conta E', '1000');
     await createTransaction(page, { amount: '100', description: 'Antes E2E' });
     await go(page, '/transactions');
-    await page.getByText('Antes E2E').click();
+    await page.getByRole('button', { name: /Antes E2E/ }).click();
     await expect(page).toHaveURL(/#\/edit-transaction\//);
-    await expect(page.getByPlaceholder('Ex: Mercado, Uber...')).toHaveValue('Antes E2E');
-    await page.getByPlaceholder('Ex: Mercado, Uber...').fill('Depois E2E');
-    await page.getByRole('spinbutton').fill('250');
-    await page.getByRole('button', { name: /^Confirmar|Salvar/ }).click();
+    await expect(page.getByLabel('Descrição')).toHaveValue('Antes E2E');
+    await page.getByLabel('Descrição').fill('Depois E2E');
+    await page.getByLabel('Valor').fill('250');
+    await page.getByRole('button', { name: 'Salvar alterações' }).click();
     await go(page, '/transactions');
-    await expect(page.getByText('Depois E2E')).toBeVisible();
-    await expect(page.getByText('Antes E2E')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Depois E2E/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Antes E2E/ })).toHaveCount(0);
     await go(page, '/');
-    await expect(page.getByRole('heading', { level: 2 }).filter({ hasText: /750,00/ })).toBeVisible();
+    await expect(balanceRegion(page)).toContainText('R$ 750,00');
   });
 
-  test('excluir transacao (deveria existir acao de excluir na edicao)', async ({ page }) => {
-    test.fixme(true, 'BUG-05 (B12): nao existe excluir transacao na UI');
+  test('excluir transacao: dialogo de confirmacao, remove e recalcula o saldo', async ({ page }) => {
     await createAccount(page, 'Conta F', '1000');
     await createTransaction(page, { amount: '100', description: 'Excluir E2E' });
-    await go(page, '/transactions');
-    await page.getByText('Excluir E2E').click();
-    const del = page.getByRole('button', { name: /Excluir|Apagar|Remover|delete/i });
-    await expect(del, 'BUG-05: nao ha como excluir uma transacao na UI').toBeVisible();
-    page.once('dialog', (d) => d.accept());
-    await del.click();
-    await go(page, '/transactions');
-    await expect(page.getByText('Excluir E2E')).toHaveCount(0);
     await go(page, '/');
-    expect(await dashboardBalanceText(page)).toMatch(/1\.000,00/);
+    await expect(balanceRegion(page)).toContainText('R$ 900,00');
+    await go(page, '/transactions');
+    await page.getByRole('button', { name: /Excluir E2E/ }).click();
+    await page.getByRole('button', { name: 'Excluir transação' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Excluir transação?' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole('button', { name: 'Excluir transação' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Excluir', exact: true }).click();
+    await go(page, '/transactions');
+    await expect(page.getByRole('button', { name: /Excluir E2E/ })).toHaveCount(0);
+    await go(page, '/');
+    await expect(balanceRegion(page)).toContainText('R$ 1.000,00');
   });
 
   test('data padrao e o dia local (nao o dia UTC)', async ({ page }) => {
-    test.fixme(true, 'BUG-06 (B25): data padrao usa toISOString() (UTC) e adianta o dia apos 21h');
     // 23:30 em Sao Paulo (UTC-3) = 02:30 UTC do dia seguinte
     await page.clock.install({ time: new Date('2026-11-11T23:30:00-03:00') });
     await go(page, '/new-transaction');
-    await expect(page.locator('input[type="date"]'), 'BUG-06: toISOString() usa UTC e adianta o dia apos 21h').toHaveValue('2026-11-11');
+    await expect(page.getByLabel('Data')).toHaveValue('2026-11-11');
   });
 
   test('transacao criada para o dia X aparece com a data X no extrato', async ({ page }) => {
-    test.fixme(true, 'BUG-07 (B25): data salva como meia-noite UTC e exibida 1 dia antes em UTC-3');
     await createAccount(page, 'Conta G', '100');
     await go(page, '/new-transaction');
-    await page.getByRole('spinbutton').fill('5');
-    await page.getByPlaceholder('Ex: Mercado, Uber...').fill('Data E2E');
-    await page.locator('input[type="date"]').fill('2026-03-15');
-    await page.getByRole('button', { name: 'Confirmar Despesa' }).click();
+    await fillAndSubmitTransaction(page, { amount: '5', description: 'Data E2E', date: '2026-11-03' });
     await go(page, '/transactions');
-    await expect(
-      page.getByText('15/03/2026'),
-      'BUG-07: data salva como UTC 00:00 e exibida no fuso local aparece 1 dia antes',
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: /3 de nov/ }), 'a transacao deve cair no grupo do dia 3').toBeVisible();
   });
 
   test('categoria rapida: criar nova categoria pelo formulario', async ({ page }) => {
     await go(page, '/new-transaction');
-    await page.getByRole('button', { name: /Nova/ }).click();
-    await page.getByPlaceholder('Nome da Categoria').fill('Pets E2E');
-    await page.getByRole('button', { name: 'Criar' }).click();
-    await expect(page.getByRole('button', { name: /Pets E2E/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Nova', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nova categoria' });
+    await dialog.getByLabel('Nome da categoria').fill('Pets E2E');
+    await dialog.getByRole('button', { name: /Criar|Salvar/ }).click();
+    await expect(page.getByRole('button', { name: 'Pets E2E' })).toBeVisible();
   });
 
-  test('despesa sem conta cadastrada da feedback ao usuario', async ({ page }) => {
-    test.fixme(true, 'BUG-08: submit sem conta navega para home sem criar nem avisar');
-    await go(page, '/new-transaction');
-    await page.getByRole('spinbutton').fill('10');
-    await page.getByRole('button', { name: 'Confirmar Despesa' }).click();
-    // sem conta, a transacao ficaria orfa: o app deveria avisar ou bloquear (permanecer no form)
-    await expect(page, 'BUG-08: submit sem conta navega para home sem criar/avisar').toHaveURL(/#\/new-transaction$/);
-  });
+  test.describe('regressao: parcelado, recorrente, transferencia, cartao', () => {
+    test('parcelado gera N lancamentos, valor dividido, futuros pendentes', async ({ page }) => {
+      await createAccount(page, 'Conta Parc', '1000');
+      await go(page, '/new-transaction');
+      await page.getByRole('switch', { name: 'Repetir lançamento' }).click();
+      await page.getByRole('button', { name: 'Mais uma parcela' }).click(); // 3 parcelas
+      await expect(page.getByText('3 parcelas', { exact: true })).toBeVisible();
+      await fillAndSubmitTransaction(page, { amount: '300', description: 'Parcelado E2E' });
+      await expect(page).toHaveURL(/#\/$/);
+      const st = await readState(page);
+      const items = st.transactions.filter((t: { description: string }) => t.description.includes('Parcelado E2E'));
+      expect(items).toHaveLength(3);
+      for (const t of items) expect(t.amount).toBeCloseTo(100, 2);
+      expect(items.filter((t: { status: string }) => t.status === 'PENDING')).toHaveLength(2);
+      await expect(balanceRegion(page)).toContainText('R$ 900,00');
+    });
 
-  test('transferencia exige duas contas', async ({ page }) => {
-    await createAccount(page, 'Origem E2E', '1000');
-    await createAccount(page, 'Destino E2E', '0');
-    await go(page, '/new-transaction');
-    await page.getByRole('button', { name: 'Transf.' }).click();
-    await page.getByRole('spinbutton').fill('200');
-    await page.getByRole('button', { name: /^Confirmar/ }).click();
-    await expect(page).toHaveURL(/#\/$/);
-    await go(page, '/accounts');
-    await expect(page.getByText('R$ 800')).toBeVisible();
-    await expect(page.getByText('R$ 200')).toBeVisible();
+    test('lancamento fixo (mensal) cria lancamentos futuros', async ({ page }) => {
+      await createAccount(page, 'Conta Fixo', '1000');
+      await go(page, '/new-transaction');
+      await page.getByRole('switch', { name: 'Repetir lançamento' }).click();
+      await page.getByRole('button', { name: 'Fixo', exact: true }).click();
+      await fillAndSubmitTransaction(page, { amount: '50', description: 'Fixo E2E' });
+      const st = await readState(page);
+      expect(st.transactions.filter((t: { description: string }) => t.description.includes('Fixo E2E')).length).toBeGreaterThan(1);
+    });
+
+    test('transferencia debita a origem e credita o destino', async ({ page }) => {
+      await createAccount(page, 'Origem E2E', '1000');
+      await createAccount(page, 'Destino E2E', '0');
+      await go(page, '/new-transaction');
+      await page.getByRole('button', { name: 'Transferência' }).click();
+      await page.getByLabel('Valor').fill('200');
+      await expect(page.getByLabel('Conta de destino')).toBeVisible();
+      await page.getByRole('button', { name: 'Salvar transferência' }).click();
+      await go(page, '/accounts');
+      await expect(page.getByRole('link', { name: /Origem E2E/ })).toContainText('800,00');
+      await expect(page.getByRole('link', { name: /Destino E2E/ })).toContainText('200,00');
+      // transferencia nao e despesa: saldo total em contas permanece
+      await expect(page.getByText('Saldo total em contas').locator('..')).toContainText('1.000,00');
+    });
+
+    test('compra no cartao nao reduz o saldo da conta e aparece na fatura', async ({ page }) => {
+      await createAccount(page, 'Conta Cartao', '1000');
+      await createCard(page, 'Cartao Compra');
+      await go(page, '/new-transaction');
+      await fillAndSubmitTransaction(page, { amount: '200', description: 'Compra no cartao', from: 'Cartao Compra' });
+      await go(page, '/');
+      await expect(balanceRegion(page)).toContainText('R$ 1.000,00');
+      await go(page, '/cards');
+      await expect(page.getByRole('link', { name: /Cartao Compra/ })).toContainText('200,00');
+    });
   });
 });

@@ -7,11 +7,10 @@ const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOStr
 test.describe('Notificacoes', () => {
   test('estado vazio carrega sem erros', async ({ page, errors }) => {
     await go(page, '/notifications');
-    await expect(page.getByRole('heading', { name: 'Notificações' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Todas' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Não lidas' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Últimos 7 dias' })).toBeVisible();
-    await expect(page.getByText('Nenhuma notificação encontrada.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Notificações', level: 1 })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Filtro' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nenhuma notificação' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Marcar todas como lidas' })).toBeDisabled();
     await auditA11y(page, 'notifications');
     expect(errors).toEqual([]);
   });
@@ -26,48 +25,44 @@ test.describe('Notificacoes', () => {
       });
     });
 
-    test('lista, filtra por nao lidas e ultimos 7 dias', async ({ page }) => {
+    test('lista e filtra por nao lidas', async ({ page }) => {
       await go(page, '/notifications');
       await expect(page.getByText('Alerta Recente')).toBeVisible();
       await expect(page.getByText('Dica Antiga')).toBeVisible();
-      await page.getByRole('button', { name: 'Não lidas' }).click();
+      await page.getByRole('button', { name: /Não lidas/ }).click();
       await expect(page.getByText('Alerta Recente')).toBeVisible();
       await expect(page.getByText('Dica Antiga')).toHaveCount(0);
-      await page.getByRole('button', { name: 'Últimos 7 dias' }).click();
-      await expect(page.getByText('Dica Antiga')).toHaveCount(0);
-      await page.getByRole('button', { name: 'Todas' }).click();
+      await page.getByRole('button', { name: 'Todas', exact: true }).click();
       await expect(page.getByText('Dica Antiga')).toBeVisible();
     });
 
-    test('clicar marca como lida e remove da aba Nao lidas', async ({ page }) => {
+    test('marcar todas como lidas zera o contador e some do filtro', async ({ page }) => {
       await go(page, '/notifications');
-      await page.getByText('Alerta Recente').click();
-      await page.getByRole('button', { name: 'Não lidas' }).click();
-      await expect(page.getByText('Alerta Recente')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Não lidas (1)' })).toBeVisible();
+      await page.getByRole('button', { name: 'Marcar todas como lidas' }).click();
+      await expect(page.getByRole('button', { name: 'Não lidas (0)' })).toBeVisible();
     });
 
-    test('indicador de nao lida aparece no sino do header e some depois de ler', async ({ page }) => {
-      await go(page, '/');
-      const bell = page.locator('a[href="#/notifications"]');
-      await expect(bell.locator('span.bg-red-500')).toBeVisible();
+    test('botao "Marcar como lida" da notificacao marca como lida', async ({ page }) => {
       await go(page, '/notifications');
-      await page.getByText('Alerta Recente').click();
-      await go(page, '/');
-      await expect(bell.locator('span.bg-red-500')).toHaveCount(0);
+      await page.getByRole('button', { name: /Marcar como lida/ }).first().click();
+      await expect(page.getByRole('button', { name: 'Não lidas (0)' })).toBeVisible();
     });
 
-    test('sino tem nome acessivel', async ({ page }) => {
-      test.fixme(true, 'BUG-22: link do sino sem nome acessivel');
+    test('sino do header informa nao lidas no nome acessivel e atualiza', async ({ page }) => {
       await go(page, '/');
-      const bell = page.locator('a[href="#/notifications"]');
-      const label = (await bell.getAttribute('aria-label')) ?? '';
-      expect(label, 'BUG-22: link do sino sem aria-label (nome vem so do texto da fonte de icones)').not.toBe('');
+      await expect(page.getByRole('banner').getByRole('link', { name: 'Notificações, 1 não lida' })).toBeVisible();
+      await go(page, '/notifications');
+      await page.getByRole('button', { name: 'Marcar todas como lidas' }).click();
+      await go(page, '/');
+      await expect(page.getByRole('banner').getByRole('link', { name: 'Notificações', exact: true })).toBeVisible();
     });
   });
 
   test('botao voltar leva ao dashboard', async ({ page }) => {
+    await go(page, '/');
     await go(page, '/notifications');
-    await page.getByRole('button', { name: 'arrow_back' }).click();
+    await page.getByRole('button', { name: 'Voltar' }).click();
     await expect(page).toHaveURL(/#\/$/);
   });
 });
