@@ -579,7 +579,7 @@ export const ReportsView: React.FC = () => {
 };
 
 export const SettingsView: React.FC = () => {
-    const { settings, toggleBalanceVisibility, setTheme, setLanguage, user, logout, updateDashboardLayout, toggleBiometrics, updateNotificationPreferences } = useApp();
+    const { settings, resolvedTheme, toggleBalanceVisibility, setTheme, setLanguage, user, logout, updateDashboardLayout, toggleBiometrics, updateNotificationPreferences } = useApp();
     const navigate = useNavigate();
     const { t } = useTranslation();
     const [isLayoutModalOpen, setIsLayoutModalOpen] = useState(false);
@@ -638,22 +638,22 @@ export const SettingsView: React.FC = () => {
                  <div className="p-4 border-b border-slate-50 dark:border-slate-700 flex justify-between items-center">
                      <div className="flex items-center gap-3">
                          <div className="w-8 h-8 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center text-slate-800 dark:text-slate-200">
-                             <Icon name={settings.theme === 'DARK' ? 'dark_mode' : 'light_mode'} size={18} />
+                             <Icon name={resolvedTheme === 'dark' ? 'dark_mode' : 'light_mode'} size={18} />
                          </div>
                          <span className="font-bold text-sm text-slate-700 dark:text-white">{t('settings.theme')}</span>
                      </div>
-                     <div className={`flex items-center justify-between p-3 rounded-xl transition-colors ${settings.theme === 'DARK' ? 'bg-emerald-50 dark:bg-emerald-900/20' : 'bg-slate-50 dark:bg-slate-800'}`}>
+                     <div className={`flex items-center justify-between p-3 rounded-xl transition-colors ${resolvedTheme === 'dark' ? 'bg-emerald-50 dark:bg-emerald-900/20' : 'bg-slate-50 dark:bg-slate-800'}`}>
                          <div className="flex items-center gap-3">
-                             <div className={`w-8 h-8 rounded-full flex items-center justify-center ${settings.theme === 'DARK' ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'}`}>
-                                 <Icon name={settings.theme === 'DARK' ? 'dark_mode' : 'light_mode'} size={16} />
+                             <div className={`w-8 h-8 rounded-full flex items-center justify-center ${resolvedTheme === 'dark' ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'}`}>
+                                 <Icon name={resolvedTheme === 'dark' ? 'dark_mode' : 'light_mode'} size={16} />
                              </div>
                              <div>
-                                 <p className={`text-sm font-bold ${settings.theme === 'DARK' ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}`}>
-                                     {settings.theme === 'DARK' ? 'Escuro' : 'Claro'}
+                                 <p className={`text-sm font-bold ${resolvedTheme === 'dark' ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}`}>
+                                     {resolvedTheme === 'dark' ? 'Escuro' : 'Claro'}
                                  </p>
                              </div>
                          </div>
-                         <Switch checked={settings.theme === 'DARK'} onChange={(checked) => setTheme(checked ? 'DARK' : 'LIGHT')} activeColor="emerald" />
+                         <Switch checked={resolvedTheme === 'dark'} onChange={(checked) => setTheme(checked ? 'dark' : 'light')} activeColor="emerald" />
                      </div>
                  </div>
 

@@ -1,15 +1,23 @@
 
-import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from 'react';
-import { AppState, Transaction, Goal, Account, TransactionType, Category, TransactionStatus, TransactionOptions, CreditCard, User, AppSettings, Notification, DashboardCardType, NotificationSchedule, AppLanguage } from '@shared/types';
+import React, { createContext, useContext, useState, useEffect, useRef, useMemo, ReactNode } from 'react';
+import { AppState, Transaction, Goal, Account, Category, TransactionOptions, CreditCard, User, AppSettings, DashboardCardType, NotificationSchedule, AppLanguage, ThemeSetting, TransactionStatus } from '@shared/types';
 import { EMPTY_STATE, DEFAULT_CATEGORIES, INITIAL_STATE, MOCK_USER } from '@shared/config/constants';
 import { supabase } from '@shared/lib/supabase';
 import { databaseService } from '@shared/api/databaseService';
 import { getCycleDates } from '@shared/utils/dateUtils';
+import { normalizeStoredDate } from '@shared/lib/date';
+import {
+  computeInvoiceBills, deriveGamification, expandRecurrence, openInvoiceAmount,
+  replaceInBalances, settleInvoices, round2
+} from '@shared/lib/finance';
 import { useTranslation } from 'react-i18next';
 
-// ALTERE AQUI: false = Modo Real (Supabase), true = Modo Demonstração (LocalStorage)
+// Modo Demo (LocalStorage) quando VITE_IS_DEMO_MODE=true; caso contrario, modo real (Supabase)
 const IS_DEMO_MODE = import.meta.env.VITE_IS_DEMO_MODE === 'true';
 const SKIP_LOGIN = import.meta.env.VITE_SKIP_LOGIN === 'true';
+
+const STATE_KEY = 'finance_app_state_v4';
+const PREFS_KEY = 'finance_app_prefs';
 
 // Helper para acesso seguro ao storage
 const safeStorage = {
@@ -30,6 +38,31 @@ const safeStorage = {
   }
 };
 
+// --- Migracao defensiva de dados salvos ---------------------------------------------------
+
+/** Aceita o formato antigo ('LIGHT'|'DARK') e o novo ('light'|'dark'|'system'). */
+const normalizeTheme = (raw: unknown, fallback: ThemeSetting): ThemeSetting => {
+  if (typeof raw !== 'string') return fallback;
+  const v = raw.toLowerCase();
+  return v === 'light' || v === 'dark' || v === 'system' ? v : fallback;
+};
+
+const normalizeTransactions = (txs: unknown): Transaction[] =>
+  Array.isArray(txs) ? txs.map((t: Transaction) => ({ ...t, date: normalizeStoredDate(t.date) })) : [];
+
+/** Mescla configuracoes salvas (qualquer versao) sobre os padroes. */
+const mergeSettings = (saved: Partial<AppSettings> | undefined, language: AppLanguage): AppSettings => {
+  const legacyTheme = safeStorage.getItem('theme'); // chave do antigo useTheme
+  return {
+    ...INITIAL_STATE.settings,
+    ...saved,
+    language,
+    theme: normalizeTheme(saved?.theme ?? legacyTheme, INITIAL_STATE.settings.theme)
+  };
+};
+
+type TransactionInput = Omit<Transaction, 'id' | 'userId' | 'status'> & { status?: TransactionStatus };
+
 interface AppContextType extends AppState {
   isDemoMode: boolean;
   login: (type: 'DEMO' | 'GOOGLE' | 'EMAIL', data?: any) => Promise<void>;
@@ -37,18 +70,25 @@ interface AppContextType extends AppState {
   isAuthLoading: boolean;
   generateInviteLink: () => string;
   shareApp: () => string;
-  
+
   // Data Actions
-  addTransaction: (transaction: Omit<Transaction, 'id' | 'userId' | 'status'>, options?: TransactionOptions) => void;
+  /** Cria a transacao e, se `options.recurrence` estiver ativo, as parcelas/ocorrencias futuras (amount = TOTAL em parcelado). */
+  addTransaction: (transaction: TransactionInput, options?: TransactionOptions) => void;
+  /** Substitui a transacao e recalcula os saldos (reverte o efeito antigo, aplica o novo). */
   updateTransaction: (transaction: Transaction) => void;
+  /** Exclui e reverte o saldo. scope 'SERIES' apaga todas as parcelas/ocorrencias da mesma serie. */
+  deleteTransaction: (transactionId: string, scope?: 'ONE' | 'SERIES') => void;
+  /** Debita `fromAccountId` e credita `toAccountId` (campo `toAccountId` da transacao TRANSFER). */
   addTransfer: (fromAccountId: string, toAccountId: string, amount: number, description: string, date: string, options?: TransactionOptions) => void;
   addGoalContribution: (goalId: string, amount: number, sourceAccountId: string, targetAccountId: string, date: string) => void;
-  toggleTransactionStatus: (transactionId: string, date: string) => void;
+  /** Alterna PENDING/COMPLETED (ajusta o saldo). `date` e ignorado (legado). */
+  toggleTransactionStatus: (transactionId: string, date?: string) => void;
   addGoal: (goal: Omit<Goal, 'id' | 'currentAmount'>) => void;
   addAccount: (account: Omit<Account, 'id'>) => void;
   removeAccount: (accountId: string) => void;
   addCreditCard: (card: Omit<CreditCard, 'id' | 'currentInvoice'>) => void;
   updateCreditCard: (card: CreditCard) => void;
+  /** Registra o pagamento (saida da conta) e baixa as faturas pendentes DO CARTAO, da mais antiga para a mais nova. */
   payCreditCardInvoice: (cardId: string, accountId: string, amount: number, date: string) => void;
   addCategory: (category: Omit<Category, 'id'>) => void;
   updateCategory: (category: Category) => void;
@@ -56,7 +96,7 @@ interface AppContextType extends AppState {
   setSuggestedReward: (reward: string) => void;
   refreshData: () => void;
   markNotificationAsRead: (id: string) => void;
-  
+
   // Members Management
   addMember: (member: Omit<User, 'id' | 'points' | 'avatar'>) => void;
   updateMember: (member: User) => void;
@@ -67,7 +107,10 @@ interface AppContextType extends AppState {
 
   // Settings Actions
   toggleBalanceVisibility: () => void;
-  setTheme: (theme: 'LIGHT' | 'DARK') => void;
+  /** Preferencia de tema (fonte unica). Use `useTheme()` nos componentes. */
+  setTheme: (theme: ThemeSetting) => void;
+  /** Tema efetivo ('light' | 'dark'), com 'system' ja resolvido. */
+  resolvedTheme: 'light' | 'dark';
   setLanguage: (lang: AppLanguage) => void;
   updateDashboardLayout: (layout: DashboardCardType[]) => void;
   connectOpenFinance: (providerId: string, accountId: string) => void;
@@ -87,107 +130,120 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       settings: { ...EMPTY_STATE.settings, language: 'pt-BR' }
   });
   const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const [systemDark, setSystemDark] = useState(() =>
+    typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+  );
   const { i18n } = useTranslation();
+
+  // Estado "mais recente" para que acoes encadeadas no mesmo tick enxerguem o resultado das anteriores
+  // e para calcular efeitos colaterais (Supabase) sem depender de closures velhas.
+  const stateRef = useRef<AppState>(state);
+  useEffect(() => { stateRef.current = state; }, [state]);
+
+  const update = (fn: (prev: AppState) => AppState): AppState => {
+      const next = fn(stateRef.current);
+      stateRef.current = next;
+      setState(next);
+      return next;
+  };
 
   // --- INITIALIZATION & AUTH LISTENER ---
   useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+
     const initialize = async () => {
         setIsAuthLoading(true);
-        
-        // Sync i18n with localStorage if exists, or use default
-        const storedLang = localStorage.getItem('i18nextLng') as AppLanguage;
-        if (storedLang) {
-             setState(prev => ({ ...prev, settings: { ...prev.settings, language: storedLang } }));
-        }
+
+        const storedLang = (safeStorage.getItem('i18nextLng') as AppLanguage | null) || 'pt-BR';
 
         if (IS_DEMO_MODE) {
             // MODO DEMO: Carregar do LocalStorage
-            const localData = safeStorage.getItem('finance_app_state_v4');
+            const localData = safeStorage.getItem(STATE_KEY);
+            let loaded: AppState = { ...INITIAL_STATE, isLoading: false, settings: mergeSettings(undefined, storedLang) };
             if (localData) {
                 try {
                     const parsed = JSON.parse(localData);
-                    // Mantém o tema salvo pelo usuário, ou usa LIGHT como padrão se não existir
-                    const mergedSettings = { 
-                        ...INITIAL_STATE.settings, 
-                        ...parsed.settings, 
-                        language: storedLang || 'pt-BR',
-                        theme: parsed.settings?.theme || 'LIGHT' // Garante LIGHT se theme não existir
+                    loaded = {
+                        ...INITIAL_STATE,
+                        ...parsed,
+                        categories: Array.isArray(parsed.categories) ? parsed.categories : DEFAULT_CATEGORIES,
+                        transactions: normalizeTransactions(parsed.transactions),
+                        isLoading: false,
+                        settings: mergeSettings(parsed.settings, storedLang)
                     };
-                    setState(prev => ({ ...INITIAL_STATE, ...parsed, isLoading: false, settings: mergedSettings }));
                 } catch (e) {
-                    setState(prev => ({ ...INITIAL_STATE, isLoading: false }));
+                    console.warn('Estado local invalido, usando padrao:', e);
                 }
-            } else {
-                setState(prev => ({ ...INITIAL_STATE, isLoading: false }));
             }
-            
+
             // Auto-login se SKIP_LOGIN estiver ativado
             if (SKIP_LOGIN) {
-                setState(prev => ({ 
-                    ...prev, 
-                    user: MOCK_USER,
-                    familyMembers: [MOCK_USER]
-                }));
+                loaded = { ...loaded, user: MOCK_USER, familyMembers: loaded.familyMembers.length ? loaded.familyMembers : [MOCK_USER] };
             }
-            
+
+            stateRef.current = loaded;
+            setState(loaded);
             setIsAuthLoading(false);
         } else {
-            // MODO REAL: Verificar Sessão Supabase
+            // MODO REAL: preferencias locais + sessao Supabase
+            let prefs: Partial<AppSettings> | undefined;
+            try { prefs = JSON.parse(safeStorage.getItem(PREFS_KEY) || 'null')?.settings; } catch { prefs = undefined; }
+            const settings = mergeSettings(prefs, storedLang);
+            const empty: AppState = { ...EMPTY_STATE, settings };
+            update(() => empty);
+
             const { data: { session } } = await supabase.auth.getSession();
-            
+
             if (session?.user) {
-                console.log("Sessão encontrada, carregando dados...");
                 await loadRealData(session.user);
             } else {
-                console.log("Nenhuma sessão ativa.");
-                setState(prev => ({...EMPTY_STATE, settings: { ...EMPTY_STATE.settings, language: storedLang || 'pt-BR' }}));
                 setIsAuthLoading(false);
             }
 
-            // Ouvir mudanças na autenticação (Login, Logout, Token Refresh)
+            // Ouvir mudancas na autenticacao (Login, Logout, Token Refresh)
             const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-                console.log("Auth Change:", event);
                 if (event === 'SIGNED_IN' && session?.user) {
                     await loadRealData(session.user);
                 } else if (event === 'SIGNED_OUT') {
-                    setState(prev => ({...EMPTY_STATE, settings: { ...EMPTY_STATE.settings, language: storedLang || 'pt-BR' }}));
+                    update(prev => ({ ...EMPTY_STATE, settings: prev.settings }));
                     setIsAuthLoading(false);
                 }
             });
-
-            return () => subscription.unsubscribe();
+            unsubscribe = () => subscription.unsubscribe();
         }
     };
 
     initialize();
+    return () => unsubscribe?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Carrega dados reais do banco de dados
   const loadRealData = async (authUser: any) => {
       setIsAuthLoading(true);
-      setState(prev => ({ ...prev, isTransactionsLoading: true }));
+      update(prev => ({ ...prev, isTransactionsLoading: true }));
       try {
           const dbData = await databaseService.fetchAllData();
-          
-          // Constrói objeto de usuário com dados do Auth + Banco
+
+          // Constroi objeto de usuario com dados do Auth + Banco
           const currentUser: User = {
               id: authUser.id,
               name: authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.email?.split('@')[0] || 'Usuário',
               email: authUser.email || '',
               avatar: authUser.user_metadata?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(authUser.email)}&background=random&color=fff`,
-              points: 0, // Será calculado ou vindo do DB
-              role: 'ADMIN', // Padrão para o dono da conta
+              points: 0,
+              role: 'ADMIN', // Padrao para o dono da conta
               permissions: { canManageTransactions: true, canViewReports: true }
           };
 
           if (dbData) {
-              setState(prev => ({
+              update(prev => ({
                   ...prev,
                   ...dbData,
                   user: currentUser,
                   familyMembers: [currentUser], // Em app real, buscaria da tabela de membros
                   accounts: dbData.accounts || [],
-                  transactions: dbData.transactions || [],
+                  transactions: normalizeTransactions(dbData.transactions),
                   creditCards: dbData.creditCards || [],
                   goals: dbData.goals || [],
                   isLoading: false,
@@ -195,51 +251,41 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
               }));
           } else {
               // Primeiro login ou falha no DB
-              setState(prev => ({ ...prev, ...EMPTY_STATE, user: currentUser, isLoading: false, isTransactionsLoading: false }));
+              update(prev => ({ ...EMPTY_STATE, settings: prev.settings, user: currentUser, familyMembers: [currentUser], isLoading: false, isTransactionsLoading: false }));
           }
       } catch (error) {
           console.error("Failed to load real data", error);
-          // Fallback para estado vazio mas autenticado
-          setState(prev => ({ ...prev, isLoading: false, isTransactionsLoading: false }));
+          update(prev => ({ ...prev, isLoading: false, isTransactionsLoading: false }));
       } finally {
           setIsAuthLoading(false);
       }
   };
 
-  // Persistência (Backup Local para Configurações)
+  // Persistencia (demo: estado completo; real: so preferencias)
   useEffect(() => {
     if (IS_DEMO_MODE) {
-      safeStorage.setItem('finance_app_state_v4', JSON.stringify(state));
+      safeStorage.setItem(STATE_KEY, JSON.stringify(state));
     } else {
-        const prefs = { settings: state.settings };
-        safeStorage.setItem('finance_app_prefs', JSON.stringify(prefs));
+      safeStorage.setItem(PREFS_KEY, JSON.stringify({ settings: state.settings }));
     }
   }, [state]);
 
-  // Aplicar Tema e Linguagem
+  // --- TEMA (fonte unica: settings.theme = 'light' | 'dark' | 'system') ---
   useEffect(() => {
-    // Theme - com force update
+    if (!window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const resolvedTheme: 'light' | 'dark' = state.settings.theme === 'system' ? (systemDark ? 'dark' : 'light') : state.settings.theme;
+
+  useEffect(() => {
     const html = document.documentElement;
-    const currentTheme = state.settings.theme;
-    console.log('useEffect Theme - Aplicando tema:', currentTheme);
-    
-    // Remove todas as classes de tema primeiro
-    html.classList.remove('dark', 'light');
-    document.body.classList.remove('dark');
-    
-    // Aplica a classe correta
-    // Tailwind só reconhece 'dark' classe, não 'light'
-    if (currentTheme === 'DARK') {
-        console.log('Adicionando classe dark ao HTML');
-        html.classList.add('dark');
-        document.body.classList.add('dark');
-    } else {
-        console.log('Removendo classe dark do HTML (mantendo light como padrão)');
-        // Tailwind defaults to light mode when 'dark' class is absent
-    }
-    
-    console.log('Classes finais do HTML:', html.className);
-  }, [state.settings.theme]);
+    html.classList.toggle('dark', resolvedTheme === 'dark');
+    html.style.colorScheme = resolvedTheme;
+  }, [resolvedTheme]);
 
   // Apply Language to i18n
   useEffect(() => {
@@ -248,86 +294,24 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   }, [state.settings.language, i18n]);
 
-  // --- LÓGICA DE FECHAMENTO AUTOMÁTICO DE FATURA ---
+  // --- Persistencia no Supabase dos saldos alterados ---
+  const persistAccountDiff = (before: Account[], after: Account[]) => {
+      if (IS_DEMO_MODE) return;
+      after.forEach(acc => {
+          const old = before.find(a => a.id === acc.id);
+          if (old && old.balance !== acc.balance) databaseService.updateAccount(acc);
+      });
+  };
+
+  // --- FECHAMENTO AUTOMATICO DE FATURA ---
   useEffect(() => {
       if (state.creditCards.length === 0) return;
-
-      const today = new Date();
-      let newTransactions: Transaction[] = [];
-      let cardsUpdated = false;
-
-      state.creditCards.forEach(card => {
-          const closingDay = card.closingDay;
-          const currentYear = today.getFullYear();
-          const currentMonth = today.getMonth();
-          const currentDay = today.getDate();
-
-          let lastClosedDate = new Date(currentYear, currentMonth, closingDay);
-          if (currentDay < closingDay) {
-              lastClosedDate = new Date(currentYear, currentMonth - 1, closingDay);
-          }
-          lastClosedDate.setHours(23, 59, 59, 999);
-
-          let dueDate = new Date(lastClosedDate);
-          if (card.dueDay > card.closingDay) {
-              dueDate.setDate(card.dueDay); 
-              if (dueDate < lastClosedDate) {
-                  dueDate.setMonth(dueDate.getMonth() + 1);
-              }
-          } else {
-              dueDate.setMonth(dueDate.getMonth() + 1);
-              dueDate.setDate(card.dueDay);
-          }
-          const dueDateString = dueDate.toISOString().split('T')[0];
-
-          const billExists = state.transactions.some(t => 
-              t.description.startsWith(`Fatura ${card.name}`) && 
-              t.date.startsWith(dueDateString) &&
-              t.type === 'EXPENSE'
-          );
-
-          if (!billExists) {
-              let prevPrevClosing = new Date(lastClosedDate);
-              prevPrevClosing.setMonth(prevPrevClosing.getMonth() - 1);
-              
-              const invoiceExpenses = state.transactions.filter(t => 
-                  t.creditCardId === card.id &&
-                  t.type === 'EXPENSE' &&
-                  new Date(t.date) > prevPrevClosing &&
-                  new Date(t.date) <= lastClosedDate
-              ).reduce((acc, t) => acc + t.amount, 0);
-
-              if (invoiceExpenses > 0) {
-                  const billTransaction: Transaction = {
-                      id: crypto.randomUUID(),
-                      description: `Fatura ${card.name}`,
-                      amount: invoiceExpenses,
-                      date: dueDate.toISOString(),
-                      type: 'EXPENSE',
-                      categoryId: 'bill',
-                      accountId: card.linkedAccountId || state.accounts[0]?.id, 
-                      userId: state.user?.id || 'system',
-                      status: 'PENDING'
-                  };
-                  newTransactions.push(billTransaction);
-                  
-                  if (!IS_DEMO_MODE) {
-                      databaseService.createTransaction(billTransaction);
-                  }
-                  cardsUpdated = true;
-              }
-          }
-      });
-
-      if (cardsUpdated) {
-          setState(prev => ({
-              ...prev,
-              transactions: [...newTransactions, ...prev.transactions]
-          }));
-      }
-
-  }, [state.creditCards, state.transactions.length]);
-
+      const bills = computeInvoiceBills(state.creditCards, state.transactions, state.accounts, state.user?.id || 'system');
+      if (bills.length === 0) return;
+      update(prev => ({ ...prev, transactions: [...bills, ...prev.transactions] }));
+      if (!IS_DEMO_MODE) bills.forEach(b => databaseService.createTransaction(b));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.creditCards, state.transactions]);
 
   // --- HELPER: GET DYNAMIC CARD STATS ---
   const getCardStats = (cardId: string) => {
@@ -336,31 +320,23 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
       const { prevCycleClosingDate, cycleClosingDate, cycleDueDate } = getCycleDates(card.closingDay, card.dueDay);
 
-      const openInvoiceAmount = state.transactions
-          .filter(t => 
-              t.creditCardId === cardId && 
-              t.type === 'EXPENSE' &&
-              new Date(t.date) > prevCycleClosingDate
-          )
-          .reduce((acc, t) => acc + t.amount, 0);
-
       return {
-          openInvoiceAmount,
+          // Com limite superior: compras de ciclos futuros (parcelas) nao entram na fatura aberta
+          openInvoiceAmount: openInvoiceAmount(cardId, state.transactions, prevCycleClosingDate, cycleClosingDate),
           nextClosingDate: cycleClosingDate,
           nextDueDate: cycleDueDate
       };
   };
 
-
   // --- AUTH ACTIONS ---
 
   const login = async (type: 'DEMO' | 'GOOGLE' | 'EMAIL', data?: any) => {
      setIsAuthLoading(true);
-     
+
      if (IS_DEMO_MODE) {
          // --- DEMO LOGIN ---
          const userToLogin = data || MOCK_USER;
-         setState(prev => {
+         update(prev => {
              const existingMemberIndex = prev.familyMembers.findIndex(m => m.id === userToLogin.id);
              let updatedFamily = [...prev.familyMembers];
              if (existingMemberIndex >= 0) {
@@ -375,11 +351,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
          // --- REAL LOGIN ---
          try {
              if (type === 'GOOGLE') {
-                 console.log("Iniciando OAuth com Google...");
                  const { error } = await supabase.auth.signInWithOAuth({
                      provider: 'google',
                      options: {
-                         redirectTo: window.location.origin, // Garante retorno para a raiz do domínio
+                         redirectTo: window.location.origin, // Garante retorno para a raiz do dominio
                          queryParams: {
                              access_type: 'offline',
                              prompt: 'consent',
@@ -387,7 +362,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
                      }
                  });
                  if (error) throw error;
-                 // Não setamos isAuthLoading(false) aqui pois o redirecionamento acontecerá
+                 // Nao setamos isAuthLoading(false) aqui pois o redirecionamento acontecera
              } else if (type === 'EMAIL') {
                  const { error } = await supabase.auth.signInWithOtp({
                      email: data.email,
@@ -407,45 +382,41 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
      }
   };
 
-  const logout = async () => { 
+  const logout = async () => {
       if (IS_DEMO_MODE) {
-          setState(EMPTY_STATE);
+          // Demo: so encerra a sessao. Os dados (contas, transacoes...) ficam no localStorage.
+          update(prev => ({ ...prev, user: null }));
       } else {
           await supabase.auth.signOut();
-          setState(EMPTY_STATE);
+          update(prev => ({ ...EMPTY_STATE, settings: prev.settings }));
       }
   };
 
-  // ... (Other actions kept as is)
+  // --- SETTINGS ---
 
   const toggleBalanceVisibility = () => {
-      setState(prev => ({ ...prev, settings: { ...prev.settings, isBalanceHidden: !prev.settings.isBalanceHidden } }));
+      update(prev => ({ ...prev, settings: { ...prev.settings, isBalanceHidden: !prev.settings.isBalanceHidden } }));
   };
 
-  const setTheme = (theme: 'LIGHT' | 'DARK') => {
-      console.log('setTheme called with:', theme);
-      setState(prev => {
-          const newState = { ...prev, settings: { ...prev.settings, theme } };
-          console.log('New state settings:', newState.settings);
-          return newState;
-      });
+  const setTheme = (theme: ThemeSetting) => {
+      update(prev => ({ ...prev, settings: { ...prev.settings, theme: normalizeTheme(theme, prev.settings.theme) } }));
   };
 
   const setLanguage = (lang: AppLanguage) => {
-      setState(prev => ({ ...prev, settings: { ...prev.settings, language: lang } }));
+      update(prev => ({ ...prev, settings: { ...prev.settings, language: lang } }));
       // Side effect handled by useEffect
   };
 
   const updateDashboardLayout = (layout: DashboardCardType[]) => {
-      setState(prev => ({ ...prev, settings: { ...prev.settings, dashboardLayout: layout } }));
+      update(prev => ({ ...prev, settings: { ...prev.settings, dashboardLayout: layout } }));
   };
 
   const updateNotificationPreferences = (schedule: Partial<NotificationSchedule>) => {
-    setState(prev => ({ ...prev, settings: { ...prev.settings, notificationSchedule: { ...prev.settings.notificationSchedule, ...schedule } } }));
+    update(prev => ({ ...prev, settings: { ...prev.settings, notificationSchedule: { ...prev.settings.notificationSchedule, ...schedule } } }));
   };
 
-  const connectOpenFinance = (providerId: string, accountId: string) => {
-      setState(prev => ({
+  const connectOpenFinance = (_providerId: string, accountId: string) => {
+      update(prev => ({
           ...prev,
           accounts: prev.accounts.map(a => a.id === accountId ? { ...a, openFinanceStatus: 'ACTIVE' } : a),
           creditCards: prev.creditCards.map(c => c.id === accountId ? { ...c, openFinanceStatus: 'ACTIVE' } : c),
@@ -454,101 +425,201 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const toggleBiometrics = () => {
-      setState(prev => ({ ...prev, settings: { ...prev.settings, security: { ...prev.settings.security, biometricsEnabled: !prev.settings.security.biometricsEnabled } } }));
+      update(prev => ({ ...prev, settings: { ...prev.settings, security: { ...prev.settings.security, biometricsEnabled: !prev.settings.security.biometricsEnabled } } }));
   };
 
   const unlockApp = (pin: string): boolean => { return pin === state.settings.security.pin; };
 
   const markNotificationAsRead = (id: string) => {
-      setState(prev => ({ ...prev, notifications: prev.notifications.map(n => n.id === id ? { ...n, read: true } : n) }));
+      update(prev => ({ ...prev, notifications: prev.notifications.map(n => n.id === id ? { ...n, read: true } : n) }));
   };
 
   // --- MEMBER MANAGEMENT ---
   const addMember = (memberData: Omit<User, 'id' | 'points' | 'avatar'>) => {
-      const inviteToken = crypto.randomUUID().split('-')[0]; 
-      const inviteExpiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString(); 
+      const inviteToken = crypto.randomUUID().split('-')[0];
+      const inviteExpiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
       const newMember: User = { ...memberData, id: crypto.randomUUID(), points: 0, avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(memberData.name)}&background=random&color=fff`, status: 'PENDING', inviteToken, inviteExpiresAt };
-      setState(prev => ({ ...prev, familyMembers: [...prev.familyMembers, newMember] }));
+      update(prev => ({ ...prev, familyMembers: [...prev.familyMembers, newMember] }));
   };
 
   const refreshMemberInvite = (memberId: string) => {
       const inviteToken = crypto.randomUUID().split('-')[0];
       const inviteExpiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
-      setState(prev => ({ ...prev, familyMembers: prev.familyMembers.map(m => m.id === memberId ? { ...m, inviteToken, inviteExpiresAt, accessCode: undefined } : m) }));
+      update(prev => ({ ...prev, familyMembers: prev.familyMembers.map(m => m.id === memberId ? { ...m, inviteToken, inviteExpiresAt, accessCode: undefined } : m) }));
   };
 
   const generateMemberAccessCode = (memberId: string) => {
       const accessCode = Math.floor(100000 + Math.random() * 900000).toString();
-      setState(prev => ({ ...prev, familyMembers: prev.familyMembers.map(m => m.id === memberId ? { ...m, accessCode } : m) }));
+      update(prev => ({ ...prev, familyMembers: prev.familyMembers.map(m => m.id === memberId ? { ...m, accessCode } : m) }));
   };
 
   const activateMember = (memberId: string) => {
-      setState(prev => ({
+      update(prev => ({
           ...prev,
           familyMembers: prev.familyMembers.map(m => m.id === memberId ? { ...m, status: 'ACTIVE', inviteToken: undefined, inviteExpiresAt: undefined, accessCode: undefined } : m),
           user: prev.user?.id === memberId ? { ...prev.user, status: 'ACTIVE', inviteToken: undefined, inviteExpiresAt: undefined, accessCode: undefined } : prev.user
       }));
-  }
+  };
 
   const updateMember = (updatedMember: User) => {
-      setState(prev => ({ ...prev, user: prev.user?.id === updatedMember.id ? updatedMember : prev.user, familyMembers: prev.familyMembers.map(m => m.id === updatedMember.id ? updatedMember : m) }));
+      update(prev => ({ ...prev, user: prev.user?.id === updatedMember.id ? updatedMember : prev.user, familyMembers: prev.familyMembers.map(m => m.id === updatedMember.id ? updatedMember : m) }));
   };
 
   const removeMember = (memberId: string) => {
-      setState(prev => ({ ...prev, familyMembers: prev.familyMembers.filter(m => m.id !== memberId) }));
+      update(prev => ({ ...prev, familyMembers: prev.familyMembers.filter(m => m.id !== memberId) }));
   };
 
-  // --- CRUD OPERATIONS ---
-  
-  const addTransaction = (txData: any, options: any) => {
-      const newTx = { ...txData, id: crypto.randomUUID(), userId: state.user?.id || 'u1', status: options?.initialStatus || 'COMPLETED' };
-      
-      setState(prev => {
-          let accs = [...prev.accounts];
-          if (newTx.status === 'COMPLETED' && !newTx.creditCardId) {
-             accs = accs.map(a => a.id === newTx.accountId ? { ...a, balance: a.balance + (newTx.type === 'INCOME' ? newTx.amount : -newTx.amount) } : a);
-          }
-          return {
-              ...prev,
-              transactions: [newTx, ...prev.transactions],
-              accounts: accs,
-              gamification: { ...prev.gamification, totalPoints: prev.gamification.totalPoints + 10 }
-          };
-      });
+  // --- TRANSACOES ---
 
+  /** Insere transacoes ja prontas: ajusta saldos (so as COMPLETED), soma pontos e grava no Supabase. */
+  const insertTransactions = (txs: Transaction[], points = 10) => {
+      const before = stateRef.current.accounts;
+      const next = update(prev => ({
+          ...prev,
+          transactions: [...txs, ...prev.transactions],
+          accounts: txs.reduce((accs, t) => replaceInBalances(accs, null, t), prev.accounts),
+          gamification: { ...prev.gamification, totalPoints: prev.gamification.totalPoints + points }
+      }));
       if (!IS_DEMO_MODE) {
-          databaseService.createTransaction(newTx);
-          if (newTx.status === 'COMPLETED' && !newTx.creditCardId) {
-             const acc = state.accounts.find(a => a.id === newTx.accountId);
-             if (acc) {
-                 const newBal = acc.balance + (newTx.type === 'INCOME' ? newTx.amount : -newTx.amount);
-                 databaseService.updateAccount({ ...acc, balance: newBal });
-             }
-          }
+          txs.forEach(t => databaseService.createTransaction(t));
+          persistAccountDiff(before, next.accounts);
       }
   };
 
-  const updateTransaction = (tx: Transaction) => {
-      setState(p => ({...p, transactions: p.transactions.map(t => t.id === tx.id ? tx : t)}));
-      if (!IS_DEMO_MODE) databaseService.updateTransaction(tx);
+  const addTransaction = (txData: TransactionInput, options?: TransactionOptions) => {
+      const isCard = !!txData.creditCardId;
+      const base: Transaction = {
+          ...txData,
+          id: crypto.randomUUID(),
+          userId: stateRef.current.user?.id || MOCK_USER.id,
+          // Compra no cartao nunca depende de "efetivar": a saida de caixa e o pagamento da fatura
+          status: isCard ? 'COMPLETED' : (options?.initialStatus || txData.status || 'COMPLETED'),
+          goalId: options?.goalId ?? txData.goalId
+      };
+      insertTransactions(expandRecurrence(base, options));
   };
 
-  const addTransfer = (from: string, to: string, amount: number, desc: string, date: string) => addTransaction({description: desc, amount, type: 'TRANSFER', accountId: from, categoryId: 't', date}, {initialStatus: 'COMPLETED'});
-  
-  const addGoal = (g: any) => {
-      const newGoal = {...g, id: crypto.randomUUID(), currentAmount: 0};
-      setState(p => ({...p, goals: [...p.goals, newGoal]}));
+  const updateTransaction = (tx: Transaction) => {
+      const prevState = stateRef.current;
+      const old = prevState.transactions.find(t => t.id === tx.id) || null;
+      const next = update(prev => ({
+          ...prev,
+          transactions: prev.transactions.map(t => t.id === tx.id ? tx : t),
+          accounts: replaceInBalances(prev.accounts, old, tx)
+      }));
+      if (!IS_DEMO_MODE) {
+          databaseService.updateTransaction(tx);
+          persistAccountDiff(prevState.accounts, next.accounts);
+      }
+  };
+
+  const deleteTransaction = (transactionId: string, scope: 'ONE' | 'SERIES' = 'ONE') => {
+      const prevState = stateRef.current;
+      const target = prevState.transactions.find(t => t.id === transactionId);
+      if (!target) return;
+      const removed = scope === 'SERIES' && target.parentTransactionId
+          ? prevState.transactions.filter(t => t.parentTransactionId === target.parentTransactionId)
+          : [target];
+      const removedIds = new Set(removed.map(t => t.id));
+      const goalBack = new Map<string, number>();
+      removed.forEach(t => {
+          if (t.goalId && t.status === 'COMPLETED') goalBack.set(t.goalId, (goalBack.get(t.goalId) || 0) + t.amount);
+      });
+
+      const next = update(prev => ({
+          ...prev,
+          transactions: prev.transactions.filter(t => !removedIds.has(t.id)),
+          accounts: removed.reduce((accs, t) => replaceInBalances(accs, t, null), prev.accounts),
+          goals: prev.goals.map(g => goalBack.has(g.id) ? { ...g, currentAmount: Math.max(0, round2(g.currentAmount - (goalBack.get(g.id) || 0))) } : g)
+      }));
+      if (!IS_DEMO_MODE) {
+          removed.forEach(t => databaseService.deleteTransaction(t.id));
+          persistAccountDiff(prevState.accounts, next.accounts);
+          next.goals.forEach(g => { if (goalBack.has(g.id)) databaseService.updateGoal(g); });
+      }
+  };
+
+  const toggleTransactionStatus = (transactionId: string) => {
+      const tx = stateRef.current.transactions.find(t => t.id === transactionId);
+      if (!tx) return;
+      updateTransaction({ ...tx, status: tx.status === 'COMPLETED' ? 'PENDING' : 'COMPLETED', paidAt: tx.status === 'COMPLETED' ? undefined : new Date().toISOString() });
+  };
+
+  const addTransfer = (from: string, to: string, amount: number, desc: string, date: string, options?: TransactionOptions) => {
+      if (!from || !to || from === to) return;
+      addTransaction({
+          description: desc || 'Transferência',
+          amount,
+          type: 'TRANSFER',
+          accountId: from,
+          toAccountId: to,
+          categoryId: 't',
+          date
+      }, { ...options, initialStatus: options?.initialStatus || 'COMPLETED' });
+  };
+
+  const addGoalContribution = (goalId: string, amount: number, sourceAccountId: string, targetAccountId: string, date: string) => {
+      const goal = stateRef.current.goals.find(g => g.id === goalId);
+      if (!goal) return;
+      const tx: Transaction = {
+          id: crypto.randomUUID(),
+          description: 'Investimento em Meta',
+          amount,
+          type: 'TRANSFER',
+          accountId: sourceAccountId,
+          // Credita a conta destino (B28); se for a mesma conta, nao ha movimento entre contas
+          toAccountId: targetAccountId && targetAccountId !== sourceAccountId ? targetAccountId : undefined,
+          categoryId: 'inv',
+          date,
+          userId: stateRef.current.user?.id || MOCK_USER.id,
+          status: 'COMPLETED',
+          goalId
+      };
+      insertTransactions([tx]);
+      const updated = { ...goal, currentAmount: round2(goal.currentAmount + amount) };
+      update(prev => ({ ...prev, goals: prev.goals.map(g => g.id === goalId ? updated : g) }));
+      if (!IS_DEMO_MODE) databaseService.updateGoal(updated);
+  };
+
+  const payCreditCardInvoice = (cardId: string, accountId: string, amount: number, date: string) => {
+      const card = stateRef.current.creditCards.find(c => c.id === cardId);
+      insertTransactions([{
+          id: crypto.randomUUID(),
+          description: `Pagamento Fatura${card ? ` ${card.name}` : ''}`,
+          amount,
+          type: 'EXPENSE',
+          accountId,
+          categoryId: 'pay',
+          invoiceCardId: cardId,
+          date,
+          userId: stateRef.current.user?.id || MOCK_USER.id,
+          status: 'COMPLETED'
+      }]);
+
+      // Baixa so as faturas deste cartao (B13): a quitada vira COMPLETED; a parcial tem o valor reduzido
+      const before = stateRef.current.transactions;
+      const next = update(prev => ({ ...prev, transactions: settleInvoices(prev.transactions, prev.creditCards, cardId, amount) }));
+      if (!IS_DEMO_MODE) {
+          next.transactions.forEach((t, i) => { if (t !== before[i] && t.invoiceCardId === cardId && t.categoryId === 'bill') databaseService.updateTransaction(t); });
+      }
+  };
+
+  // --- CRUD ---
+
+  const addGoal = (g: Omit<Goal, 'id' | 'currentAmount'>) => {
+      const newGoal: Goal = { ...g, id: crypto.randomUUID(), currentAmount: 0 };
+      update(p => ({ ...p, goals: [...p.goals, newGoal] }));
       if (!IS_DEMO_MODE) databaseService.createGoal(newGoal);
   };
 
-  const addAccount = (a: any) => {
-      const newAcc = {...a, id: crypto.randomUUID()};
-      setState(p => ({...p, accounts: [...p.accounts, newAcc]}));
+  const addAccount = (a: Omit<Account, 'id'>) => {
+      const newAcc: Account = { ...a, id: crypto.randomUUID() };
+      update(p => ({ ...p, accounts: [...p.accounts, newAcc] }));
       if (!IS_DEMO_MODE) databaseService.createAccount(newAcc);
   };
-  
+
   const removeAccount = (accountId: string) => {
-      setState(prev => ({
+      update(prev => ({
           ...prev,
           accounts: prev.accounts.filter(a => a.id !== accountId),
           transactions: prev.transactions.filter(t => t.accountId !== accountId)
@@ -556,78 +627,65 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       if (!IS_DEMO_MODE) databaseService.deleteAccount(accountId);
   };
 
-  const addCreditCard = (c: any) => {
-      const newCard = {...c, id: crypto.randomUUID(), currentInvoice: 0};
-      setState(p => ({...p, creditCards: [...p.creditCards, newCard]}));
+  const addCreditCard = (c: Omit<CreditCard, 'id' | 'currentInvoice'>) => {
+      const newCard: CreditCard = { ...c, id: crypto.randomUUID(), currentInvoice: 0 };
+      update(p => ({ ...p, creditCards: [...p.creditCards, newCard] }));
       if (!IS_DEMO_MODE) databaseService.createCard(newCard);
   };
 
-  const updateAccount = (a: any) => {
-      setState(p => ({...p, accounts: p.accounts.map(acc => acc.id === a.id ? a : acc)}));
+  const updateAccount = (a: Account) => {
+      update(p => ({ ...p, accounts: p.accounts.map(acc => acc.id === a.id ? a : acc) }));
       if (!IS_DEMO_MODE) databaseService.updateAccount(a);
   };
 
-  const updateCreditCard = (c: any) => {
-      setState(p => ({...p, creditCards: p.creditCards.map(cd => cd.id === c.id ? c : cd)}));
+  const updateCreditCard = (c: CreditCard) => {
+      update(p => ({ ...p, creditCards: p.creditCards.map(cd => cd.id === c.id ? c : cd) }));
       if (!IS_DEMO_MODE) databaseService.updateCard(c);
   };
-  
-  const updateCategory = (c: any) => setState(p => ({...p, categories: p.categories.map(cat => cat.id === c.id ? c : cat)}));
-  
-  const addCategory = (c: any) => {
-      const newCat = {...c, id: crypto.randomUUID()};
-      setState(p => ({...p, categories: [...p.categories, newCat]}));
+
+  // Categorias/orcamentos: demo persiste o estado inteiro; real grava no Supabase (B20)
+  const updateCategory = (c: Category) => {
+      update(p => ({ ...p, categories: p.categories.map(cat => cat.id === c.id ? c : cat) }));
+      if (!IS_DEMO_MODE) databaseService.updateCategory(c);
+  };
+
+  const addCategory = (c: Omit<Category, 'id'>) => {
+      const newCat: Category = { ...c, id: crypto.randomUUID() };
+      update(p => ({ ...p, categories: [...p.categories, newCat] }));
       if (!IS_DEMO_MODE) databaseService.createCategory(newCat);
   };
 
   const generateInviteLink = () => "https://unifinan.app/invite";
   const shareApp = () => "https://unifinan.app";
   const refreshData = () => {};
-  
-  const addGoalContribution = (goalId: string, amount: number, sourceAccountId: string, targetAccountId: string, date: string) => {
-     addTransaction({ description: `Investimento em Meta`, amount, type: 'TRANSFER', accountId: sourceAccountId, categoryId: 'inv', date }, { initialStatus: 'COMPLETED' });
-     setState(prev => ({
-         ...prev,
-         goals: prev.goals.map(g => g.id === goalId ? { ...g, currentAmount: g.currentAmount + amount } : g)
-     }));
-     if (!IS_DEMO_MODE) {
-         const goal = state.goals.find(g => g.id === goalId);
-         if (goal) databaseService.updateGoal({ ...goal, currentAmount: goal.currentAmount + amount });
-     }
-  }; 
 
-  const toggleTransactionStatus = () => {};
-  
-  const payCreditCardInvoice = (cid: string, aid: string, amount: number, date: string) => {
-       addTransaction({
-           description: `Pagamento Fatura`,
-           amount, 
-           type: 'EXPENSE', 
-           accountId: aid, 
-           categoryId: 'pay', 
-           date
-       }, {initialStatus: 'COMPLETED'});
-       
-       setState(prev => ({
-           ...prev,
-           transactions: prev.transactions.map(t => {
-               if (t.description.includes('Fatura') && t.status === 'PENDING' && t.amount === amount) {
-                   return { ...t, status: 'COMPLETED' };
-               }
-               return t;
-           })
-       }));
-  };
-  const setSuggestedReward = (r: string) => setState(p => ({...p, gamification: {...p.gamification, suggestedReward: r}}));
+  const setSuggestedReward = (r: string) => update(p => ({ ...p, gamification: { ...p.gamification, suggestedReward: r } }));
 
+  // --- VALORES DERIVADOS (nunca gravados a mao) ---
+  const gamification = useMemo(
+    () => deriveGamification(state.gamification, state.transactions, state.goals),
+    [state.gamification, state.transactions, state.goals]
+  );
+
+  // `currentInvoice` (antes sempre 0) agora reflete a fatura aberta calculada
+  const creditCards = useMemo(() => state.creditCards.map(card => {
+      const { prevCycleClosingDate, cycleClosingDate } = getCycleDates(card.closingDay, card.dueDay);
+      return { ...card, currentInvoice: openInvoiceAmount(card.id, state.transactions, prevCycleClosingDate, cycleClosingDate) };
+  }), [state.creditCards, state.transactions]);
+
+  // Nivel unico: o header e as telas leem o mesmo valor
+  const user = useMemo(
+    () => state.user ? { ...state.user, points: gamification.totalPoints } : null,
+    [state.user, gamification.totalPoints]
+  );
 
   return (
-    <AppContext.Provider value={{ 
-        ...state, isAuthLoading, isDemoMode: IS_DEMO_MODE, login, logout, generateInviteLink, shareApp, 
-        addTransaction, updateTransaction, addTransfer, addGoalContribution, toggleTransactionStatus, 
-        addGoal, addAccount, removeAccount, addCreditCard, updateCreditCard, payCreditCardInvoice, 
+    <AppContext.Provider value={{
+        ...state, user, creditCards, gamification, isAuthLoading, isDemoMode: IS_DEMO_MODE, login, logout, generateInviteLink, shareApp,
+        addTransaction, updateTransaction, deleteTransaction, addTransfer, addGoalContribution, toggleTransactionStatus,
+        addGoal, addAccount, removeAccount, addCreditCard, updateCreditCard, payCreditCardInvoice,
         addCategory, updateCategory, updateAccount, setSuggestedReward, refreshData,
-        toggleBalanceVisibility, setTheme, setLanguage, updateDashboardLayout, connectOpenFinance, markNotificationAsRead,
+        toggleBalanceVisibility, setTheme, resolvedTheme, setLanguage, updateDashboardLayout, connectOpenFinance, markNotificationAsRead,
         addMember, updateMember, removeMember, refreshMemberInvite, generateMemberAccessCode, activateMember,
         toggleBiometrics, unlockApp, updateNotificationPreferences,
         getCardStats
