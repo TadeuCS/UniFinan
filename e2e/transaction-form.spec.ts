@@ -192,7 +192,7 @@ test.describe('Formulario de transacao', () => {
       await expect(page.getByRole('link', { name: /Origem E2E/ })).toContainText('800,00');
       await expect(page.getByRole('link', { name: /Destino E2E/ })).toContainText('200,00');
       // transferencia nao e despesa: saldo total em contas permanece
-      await expect(page.getByText(/(Saldo|Patrimônio) total em contas/).locator('..')).toContainText('1.000,00');
+      await expect(page.getByText(/Patrimônio total em contas/).locator('..')).toContainText('1.000,00');
     });
 
     test('compra no cartao nao reduz o saldo da conta e aparece na fatura', async ({ page }) => {

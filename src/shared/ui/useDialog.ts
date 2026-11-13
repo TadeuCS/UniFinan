@@ -39,8 +39,9 @@ export const useDialog = (containerRef: React.RefObject<HTMLElement | null>, onC
       const firstEl = items[0];
       const lastEl = items[items.length - 1];
       const active = document.activeElement;
-      if (e.shiftKey && (active === firstEl || !container.contains(active))) { e.preventDefault(); lastEl.focus(); }
-      else if (!e.shiftKey && (active === lastEl || !container.contains(active))) { e.preventDefault(); firstEl.focus(); }
+      // foco no proprio container (ex.: clique no texto do dialog) ou fora dele: Tab entra no primeiro, Shift+Tab no ultimo
+      if (e.shiftKey && (active === firstEl || active === container || !container.contains(active))) { e.preventDefault(); lastEl.focus(); }
+      else if (!e.shiftKey && (active === lastEl || active === container || !container.contains(active))) { e.preventDefault(); firstEl.focus(); }
     };
     document.addEventListener('keydown', onKey);
 

@@ -1,6 +1,6 @@
 # Bugs encontrados pela suíte e2e
 
-Medido contra `origin/main` com os PRs #1 a #8 (UI e lógica das fases 2A a 2D). Bugs ainda abertos estão marcados nos specs com `test.fixme(true, 'BUG-NN: ...')`. Os corrigidos viraram testes de regressão ativos.
+Medido contra `origin/main` com os PRs #1 a #10 (UI e lógica das fases 2A a 2D e correções). Não há `test.fixme` ativo nos specs: os bugs corrigidos viraram testes de regressão ativos.
 A coluna **Backlog** cruza com os ids `B#` de `docs/telas/README.md`. "novo" = não estava no backlog.
 
 ## Registro original (BUG-03, BUG-25 e BUG-27 já corrigidos no PR #10, ver abaixo)

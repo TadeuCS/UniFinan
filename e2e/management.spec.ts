@@ -152,9 +152,9 @@ test.describe('Relatorios', () => {
   });
 
   test('seletor de ano inclui o ano corrente e o seleciona por padrao', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-11-11T12:00:00-03:00') });
     await go(page, '/reports');
-    const year = String(new Date().getFullYear());
-    await expect(page.getByLabel('Ano')).toHaveValue(year);
+    await expect(page.getByLabel('Ano')).toHaveValue('2026');
   });
 
   test('transacao do mes corrente aparece nos totais', async ({ page }) => {
