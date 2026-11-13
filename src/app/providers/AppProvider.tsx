@@ -140,6 +140,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const stateRef = useRef<AppState>(state);
   useEffect(() => { stateRef.current = state; }, [state]);
 
+  // So persiste depois de hidratar do localStorage. Sem isso, no StrictMode (dev) o efeito de
+  // persistencia gravava o estado inicial vazio entre a 1a e a 2a execucao da hidratacao.
+  const hydratedRef = useRef(false);
+
   const update = (fn: (prev: AppState) => AppState): AppState => {
       const next = fn(stateRef.current);
       stateRef.current = next;
@@ -182,6 +186,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             }
 
             stateRef.current = loaded;
+            hydratedRef.current = true;
             setState(loaded);
             setIsAuthLoading(false);
         } else {
@@ -191,6 +196,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             const settings = mergeSettings(prefs, storedLang);
             const empty: AppState = { ...EMPTY_STATE, settings };
             update(() => empty);
+            hydratedRef.current = true;
 
             const { data: { session } } = await supabase.auth.getSession();
 
@@ -263,10 +269,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   // Persistencia (demo: estado completo; real: so preferencias)
   useEffect(() => {
+    if (!hydratedRef.current) return;
+    // stateRef.current: na 1a execucao pos-hidratacao `state` ainda e o inicial (closure da render anterior).
+    const current = stateRef.current;
     if (IS_DEMO_MODE) {
-      safeStorage.setItem(STATE_KEY, JSON.stringify(state));
+      safeStorage.setItem(STATE_KEY, JSON.stringify(current));
     } else {
-      safeStorage.setItem(PREFS_KEY, JSON.stringify({ settings: state.settings }));
+      safeStorage.setItem(PREFS_KEY, JSON.stringify({ settings: current.settings }));
     }
   }, [state]);
 
