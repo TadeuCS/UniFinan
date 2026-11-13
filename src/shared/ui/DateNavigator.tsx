@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from './Icon';
+import { addPeriod } from '@shared/lib/date';
 
 export interface DateNavigatorProps {
   date: Date;
@@ -17,9 +18,7 @@ export const DateNavigator: React.FC<DateNavigatorProps> = ({
   className = '',
 }) => {
   const navigateMonth = (direction: 'prev' | 'next') => {
-    const newDate = new Date(date);
-    newDate.setMonth(newDate.getMonth() + (direction === 'next' ? 1 : -1));
-    onChange(newDate);
+    onChange(addPeriod(date, 'MONTHLY', direction === 'next' ? 1 : -1));
   };
 
   const formatDate = () => {

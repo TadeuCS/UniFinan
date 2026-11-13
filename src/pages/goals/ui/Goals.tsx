@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '@app/providers/AppProvider';
 import { Icon, EmptyState, Button, Modal, Input, Select, IconButton, Card } from '@shared/ui';
 import { useMoney } from '@shared/hooks/useMoney';
-import { toLocalISODate, dayOf, parseLocalDate, localDateToStorageISO } from '@shared/lib/date';
+import { addPeriod, toLocalISODate, dayOf, parseLocalDate, localDateToStorageISO } from '@shared/lib/date';
 import { Goal } from '@shared/types';
 
 const GOAL_ICONS: { icon: string; label: string }[] = [
@@ -74,8 +74,7 @@ export const Goals: React.FC = () => {
     const saved = editingGoal?.currentAmount ?? 0;
     const remaining = Math.max(target - saved, 0);
     const monthsNeeded = Math.ceil(remaining / monthly);
-    const estimated = new Date();
-    estimated.setMonth(estimated.getMonth() + monthsNeeded);
+    const estimated = addPeriod(new Date(), 'MONTHLY', monthsNeeded);
     const when = estimated.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
     return `Guardando ${money(monthly, { forceShow: true })} por mês, você chega lá em ${monthsNeeded} ${monthsNeeded === 1 ? 'mês' : 'meses'} (aprox. ${when}).`;
   }, [targetAmount, monthlyContribution, editingGoal, money]);
