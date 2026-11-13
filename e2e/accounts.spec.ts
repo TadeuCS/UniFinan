@@ -37,7 +37,7 @@ test.describe('Contas', () => {
     const link = page.getByRole('link', { name: /Nubank E2E/ });
     await expect(link).toContainText('Poupança');
     await expect(link).toContainText('2.500,00');
-    await expect(page.getByText(/(Saldo|Patrimônio) total em contas/).locator('..')).toContainText('2.500,00');
+    await expect(page.getByText(/Patrimônio total em contas/).locator('..')).toContainText('2.500,00');
     await go(page, '/');
     await expect(page.getByRole('region', { name: 'Contas' }).getByRole('link', { name: /Nubank E2E/ })).toBeVisible();
   });
