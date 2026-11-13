@@ -79,6 +79,19 @@ test.describe('Extrato (lista de transacoes)', () => {
       await expect(dialog).toBeHidden();
     });
 
+    test('modal: Tab e Shift+Tab com foco no proprio dialogo (clique no texto) nao escapam', async ({ page }) => {
+      await page.getByRole('button', { name: 'Filtrar transações' }).click();
+      const dialog = page.getByRole('dialog');
+      const inDialog = () => dialog.evaluate(el => el.contains(document.activeElement));
+      for (const key of ['Shift+Tab', 'Tab']) {
+        await dialog.getByRole('heading').click();
+        expect(await dialog.evaluate(el => el === document.activeElement)).toBe(true);
+        await page.keyboard.press(key);
+        expect(await inDialog()).toBe(true);
+        expect(await dialog.evaluate(el => el === document.activeElement)).toBe(false);
+      }
+    });
+
     test('clicar na transacao abre edicao com os dados', async ({ page }) => {
       await row(page, 'Padaria E2E').click();
       await expect(page).toHaveURL(/#\/edit-transaction\/.+/);
