@@ -1,0 +1,73 @@
+import { expect, go } from './fixtures';
+import type { Locator, Page } from '@playwright/test';
+
+/** Semeia o estado do app (localStorage `finance_app_state_v4`) antes do primeiro load do teste. */
+export async function seedState(page: Page, partial: Record<string, unknown>) {
+  await page.addInitScript((data) => {
+    if (sessionStorage.getItem('__e2e_seeded')) return;
+    sessionStorage.setItem('__e2e_seeded', '1');
+    localStorage.setItem('finance_app_state_v4', JSON.stringify(data));
+  }, partial);
+}
+
+/** Cria uma conta pela UI (/new-account). Termina em /accounts. */
+export async function createAccount(page: Page, name: string, balance: string, type?: 'Poupança' | 'Investimento' | 'Dinheiro') {
+  await go(page, '/new-account');
+  if (type) await page.getByRole('radio', { name: type }).check({ force: true });
+  await page.getByLabel('Nome da conta').fill(name);
+  await page.getByLabel(/Saldo inicial/).fill(balance);
+  await page.getByRole('button', { name: 'Criar conta' }).click();
+  await expect(page).toHaveURL(/#\/accounts$/);
+}
+
+/** Cria um cartao pela UI. Requer conta corrente/poupanca. Termina em /cards. */
+export async function createCard(page: Page, name: string, limit = '3000') {
+  await go(page, '/new-credit-card');
+  await page.getByLabel('Apelido do cartão').fill(name);
+  await page.getByLabel(/Limite total/).fill(limit);
+  await page.getByRole('button', { name: 'Cadastrar cartão' }).click();
+  await expect(page).toHaveURL(/#\/cards$/);
+}
+
+type TxOpts = {
+  type?: 'Despesa' | 'Receita';
+  amount: string;
+  description: string;
+  category?: string;
+  date?: string;
+  /** texto (parcial) da opcao do select "Conta ou cartao" */
+  from?: string;
+};
+
+/** Preenche e envia o formulario de transacao (sem navegar antes). */
+export async function fillAndSubmitTransaction(page: Page, o: TxOpts) {
+  if (o.type === 'Receita') await page.getByRole('button', { name: 'Receita', exact: true }).click();
+  await page.getByLabel('Valor').fill(o.amount);
+  await page.getByLabel('Descrição').fill(o.description);
+  const category = o.category ?? (o.type === 'Receita' ? 'Salário' : 'Alimentação');
+  await page.getByRole('button', { name: category, exact: true }).click();
+  if (o.date) await page.getByLabel('Data').fill(o.date);
+  if (o.from) await selectByText(page.getByLabel('Conta ou cartão'), o.from);
+  await page.getByRole('button', { name: /^Salvar (despesa|receita)$/ }).click();
+}
+
+/** Cria uma transacao pela UI (/new-transaction). Requer ao menos uma conta. Termina no dashboard. */
+export async function createTransaction(page: Page, o: TxOpts) {
+  await go(page, '/new-transaction');
+  await fillAndSubmitTransaction(page, o);
+  await expect(page).toHaveURL(/#\/$/);
+}
+
+/** Regiao "Saldo do mes" do dashboard. */
+export const balanceRegion = (page: Page) => page.getByRole('region', { name: 'Saldo do mês' });
+
+/** Seleciona a opcao de um <select> cujo texto contem `text`. */
+export async function selectByText(select: Locator, text: string) {
+  const value = await select.locator('option', { hasText: text }).first().getAttribute('value');
+  await select.selectOption({ value: value ?? '' });
+}
+
+/** Le o estado persistido (modo demo). */
+export async function readState(page: Page) {
+  return page.evaluate(() => JSON.parse(localStorage.getItem('finance_app_state_v4') || '{}'));
+}
