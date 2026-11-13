@@ -1,98 +1,103 @@
-# Elementos globais (layout privado e de autenticação)
+# Elementos globais (layout, tema, modais e rede de proteção)
 
-Arquivos: `src/app/layouts/BaseLayout.tsx` (`PrivateLayout`), `src/app/layouts/AuthLayout.tsx`, `src/shared/ui/Sidebar.tsx`, `src/shared/ui/ThemeToggle.tsx`, `src/shared/hooks/useTheme.ts`, `src/shared/ui/Modal.tsx`, `src/shared/lib/i18n.ts`.
+Arquivos: `src/app/layouts/BaseLayout.tsx` (`PrivateLayout`), `src/app/layouts/AuthLayout.tsx`, `src/app/layouts/PageFallback.tsx` (`SuspenseOutlet`), `src/app/ErrorBoundary.tsx`, `src/app/lazyWithRetry.ts`, `src/shared/ui/Sidebar.tsx`, `src/shared/ui/ThemeToggle.tsx`, `src/shared/hooks/useTheme.ts`, `src/shared/hooks/useMoney.ts`, `src/shared/ui/Modal.tsx`, `src/shared/ui/useDialog.ts`, `src/shared/lib/i18n.ts`, `src/main.tsx`.
 
-## AuthLayout (rota `/login`)
+## Cobertura e2e
 
-Fundo `slate-50` com duas manchas desfocadas decorativas; conteúdo centralizado com largura máxima `max-w-md` (`AuthLayout.tsx:6-13`). Sem header, sem navegação.
+`navigation.spec.ts` (menu lateral, drawer, Esc, nav inferior, alvos de toque, rota desconhecida, deep link, falha de chunk), `dashboard.spec.ts` (tema escuro, ocultar valores, menu só no mobile), `management.spec.ts` (tema e idioma em Configurações), `auth.spec.ts` (sair da conta, redirecionamentos).
 
-## PrivateLayout (todas as rotas privadas)
+## Cascas de renderização
 
-Estrutura (`BaseLayout.tsx:30-131`):
+`src/main.tsx` monta `React.StrictMode > ErrorBoundary > I18nextProvider > App`. As páginas são `lazyWithRetry`; cada layout renderiza `SuspenseOutlet`.
 
-1. **Sidebar desktop** (`md+`): coluna fixa de 288px (`w-72`) com `SidebarContent variant="desktop"`.
-2. **Drawer mobile**: `Sidebar` com backdrop; aberto pelo botão ☰ do header.
-3. **Header**: só aparece em `/`, `/transactions`, `/goals`, `/gamification` (`:15-18`).
-4. **Conteúdo**: `<main>` com rolagem; largura `max-w-md` no mobile e `max-w-7xl` no desktop (`:78-83`).
-5. **Navegação inferior**: só no mobile e só nas 4 rotas-aba, oculta com o drawer aberto (`:19`).
+### AuthLayout (rota `/login`)
+
+Fundo `slate-50`/`slate-950` com duas manchas desfocadas decorativas; conteúdo centralizado com largura máxima `max-w-md`. Sem header, sem navegação.
+
+### PrivateLayout (todas as rotas privadas e `*`)
+
+1. **Sidebar desktop** (`md+`): coluna fixa `w-72` com `SidebarContent variant="desktop"`.
+2. **Drawer mobile**: `Sidebar` (backdrop + `Drawer`), aberto pelo avatar do header; fecha ao navegar (efeito em `location.pathname`).
+3. **Header**: só em `/`, `/transactions`, `/goals`, `/gamification`.
+4. **Conteúdo**: `<main>` com rolagem; `max-w-md` no mobile e `max-w-7xl` no desktop; renderiza `SuspenseOutlet`.
+5. **Navegação inferior**: só no mobile, só nas 4 rotas-aba, oculta com o drawer aberto.
 
 ### Header
 
-Ordem dos elementos (esquerda para direita):
-
 | Elemento | Comportamento |
 |---|---|
-| Botão ☰ (só mobile) | Abre o drawer (`:50`). |
-| Título "UniFinan" | Texto fixo. |
-| Botão olho (ocultar saldo) | Alterna `settings.isBalanceHidden` (`:56-58`). **Nenhuma tela lê esse valor para mascarar valores** (busca no código: só o próprio ícone e Configurações). O botão só troca o ícone. |
-| Sino | Link para `/notifications`; ponto vermelho se houver notificação não lida (`:59-64`). |
-| `ThemeToggle` | Ver abaixo. |
-| Nome + "Nível N" + avatar (só desktop) | Nível = `floor(user.points/1000)+1` (`:69`). `user.points` nunca é incrementado, então mostra sempre "Nível 1". Não bate com o nível da tela de gamificação. Avatar sem `alt` (`:71`). |
+| Avatar (só mobile) | Botão "Abrir menu" (`aria-label`); abre o drawer. |
+| "Olá, <nome>" (só mobile) | Texto fixo + nome do usuário. |
+| Título da aba (desktop; `sr-only` no mobile) | "Início", "Extrato", "Metas" ou "Conquistas". |
+| Olho | "Ocultar valores" / "Mostrar valores" (`aria-pressed`); alterna `settings.isBalanceHidden`, que mascara **todos** os valores monetários via `useMoney()` (`R$ •••••`). |
+| Sino | Link para `/notifications`; `aria-label` "Notificações, N não lidas"; selo com contador (`9+`). |
+| `ThemeToggle` | Botão que alterna claro/escuro (ver Tema). |
+| "Nova transação" (só desktop, só com permissão) | Link para `/new-transaction`. |
 
 ### Navegação inferior (mobile)
 
-Grade de 5 colunas (`:22-28`, `:86-127`): **Início** (`/`, ícone `dashboard`), **Extrato** (`/transactions`, `receipt_long`), **FAB "+"** (`/new-transaction`; oculto se `user.permissions.canManageTransactions === false`), **Sonhos** (`/goals`, `flag`), **Jogar** (`/gamification`, `trophy`). Item ativo: ícone preenchido, rótulo em negrito e ponto indicador.
-
-Problemas:
-- Rótulos fixos em português, sem i18n (`:23-27`).
-- Se o FAB for ocultado, sobram 4 itens numa grade de 5 colunas (`:88`), deslocando o layout.
-- ~~FAB `bg-primary-600` sem CSS~~ **Corrigido no PR #1** (B18): os tokens `primary-*` agora existem em `@theme` (`src/index.css`).
+Grade de N colunas (`repeat(N, 1fr)`, N = itens visíveis): **Início** (`/`), **Extrato** (`/transactions`), **FAB "Nova transação"** (`/new-transaction`; oculto se `user.permissions.canManageTransactions === false`, e a grade reflui para 4 colunas), **Metas** (`/goals`), **Conquistas** (`/gamification`). `<nav aria-label="Navegação principal">`; item ativo com ícone preenchido, texto 12 px e cor `primary`.
 
 ### Sidebar / drawer (`Sidebar.tsx`)
 
-- **Cabeçalho de perfil**: avatar 64px, nome e e-mail. Fundo `emerald-600` no mobile e `slate-900` no desktop (`:72`).
-- **Seções** (rótulos via i18n, `:91-121`):
-  - Principal: Visão Geral (`/`), Extrato Completo (`/transactions`).
-  - Gerenciamento: Membros da Família, Contas Bancárias, Cartões de Crédito, Categorias, Sonhos & Objetivos, Orçamentos.
-  - Análise: Relatórios, "Financial Bonding" (gamificação; mesmo texto em inglês nos 3 idiomas, `i18n.ts:40`).
-  - Sistema: Configurações e "Indicar para Amigo". Este último chama `navigator.share` ou, sem suporte, copia `https://unifinan.app` e mostra `alert` (`:20-39`).
-- **Rodapé**: "Sair da Conta" chama `logout` (`:125-130`), **sem confirmação**.
-- O prop `comingSoon` ("Em breve") existe, mas nenhum item o usa.
-- O drawer fecha ao clicar num item ou no backdrop. Não fecha com Esc e não prende o foco.
+- **Perfil**: avatar, nome, e-mail; botão "Fechar menu" (só no drawer). Cartão "Nível N · X pontos" com barra de progresso (`role="progressbar"`, 1000 pontos por nível) que leva a `/gamification`; lê `gamification.level` e `gamification.totalPoints`.
+- **Seções** (texto fixo em português, sem i18n): Principal (Início, Extrato, Notificações com contador de não lidas), Gerenciar (Contas, Cartões, Categorias, Membros), Análise (Orçamentos, Metas, Relatórios, Conquistas), Sistema (Importar fatura, Configurações).
+- **Convidar amigos**: `navigator.share` com `https://unifinan.app`; sem suporte, copia o link e mostra "Link copiado." (`role="status"`). Cancelar o compartilhamento nativo (`AbortError`) não é erro; outra falha mostra "Não foi possível compartilhar.".
+- **Sair da conta**: abre o `Modal` "Sair da conta?" (Cancelar / Sair). `logout()` no demo só zera `user` (dados ficam); no modo real chama `supabase.auth.signOut()` e limpa os dados em memória, mantendo as preferências.
+- O drawer é `role="dialog"` `aria-modal` `aria-label="Menu"` com `useDialog`: Esc fecha, o foco fica preso e volta ao botão que abriu.
 
-## ThemeToggle (header) × Tema Escuro (Configurações)
+## Tema
 
-Há **dois estados de tema independentes**:
+Fonte única: `settings.theme` (`light` | `dark` | `system`; padrão `light`; formato legado `'LIGHT'/'DARK'` e a chave `localStorage['theme']` do antigo `useTheme` são migrados, `src/shared/lib/theme.ts`).
 
-| Controle | Estado | Efeito |
-|---|---|---|
-| `ThemeToggle` no header | `useTheme` local + `localStorage['theme']`; valor inicial vem do SO (`useTheme.ts:4-8`) | Adiciona ou remove `.dark` em `<html>` (`:10-18`). |
-| Switch "Tema Escuro" em `/settings` | `settings.theme` no `AppProvider` | Efeito em `AppProvider.tsx:221-243` adiciona ou remove `.dark` em `<html>` e `<body>`. |
+| Controle | Efeito |
+|---|---|
+| `ThemeToggle` (header) | `useTheme().toggleTheme()`: alterna entre claro e escuro conforme o tema **efetivo** e grava a escolha explícita. `aria-label` "Ativar tema claro/escuro". |
+| Configurações > Aparência | `SegmentedControl` Claro / Escuro / Sistema (`setTheme`). |
 
-Consequências:
-- Os dois controles se sobrescrevem e cada ícone mostra o próprio estado, que pode divergir.
-- O `useTheme` é instanciado a cada montagem do header. Ao trocar de rota, o header desmonta e remonta; o hook relê `localStorage['theme']` e reaplica, desfazendo o tema escolhido em Configurações (a confirmar em execução).
-- ~~As classes `dark:` seguiam o SO~~ **Corrigido no PR #1** (`@custom-variant dark` em `src/index.css:4`): alternar `.dark` agora muda o tema de verdade. **Ainda aberto (B17):** os dois estados de tema concorrentes descritos acima.
-- `AppProvider.tsx:225-242` tem vários `console.log` de depuração do tema.
+`AppProvider` resolve `resolvedTheme` (com `matchMedia('(prefers-color-scheme: dark)')` quando `system`, acompanhando mudanças do SO) e aplica a classe `.dark` e `color-scheme` em `<html>`. `src/index.css` declara `@custom-variant dark (&:where(.dark, .dark *))`, então as classes `dark:` seguem a classe, não o SO.
 
-## Ocultar saldo
+## Ocultar valores
 
-Ver header: o valor `isBalanceHidden` é persistido e alternável (header e `/settings`), mas **nenhum valor monetário é mascarado** em nenhuma tela.
+`settings.isBalanceHidden` é persistido. `useMoney()` (`src/shared/hooks/useMoney.ts`) devolve `money(v, opts)`; com a flag ligada devolve `R$ •••••` (exceto `forceShow`, usado em campos de digitação e na simulação de meta). Alternável no header, em `/accounts` (botão olho) e em Configurações (Switch "Ocultar valores").
 
 ## Idioma
 
-- `i18next` com detector (`localStorage['i18nextLng']`, depois navegador) e fallback `pt-BR` (`src/shared/lib/i18n.ts:218-230`). Idiomas: `pt-BR`, `en-US`, `es-ES`.
-- Trocar o idioma: botões em `/settings` → `setLanguage` → efeito chama `i18n.changeLanguage` (`AppProvider.tsx:246-250`).
-- Cobertura baixa. Só usam `t()` a sidebar, partes de `/transactions`, títulos de `/settings` e os nomes dos cards de layout. Dashboard, formulários, metas, gamificação, login, relatórios, nav inferior e modais têm texto fixo em português. Datas e moeda usam `pt-BR` fixo.
-- `src/lib/i18n.ts` é uma cópia quase idêntica de `src/shared/lib/i18n.ts`, não importada (código morto).
+- `i18next` com detector (`localStorage['i18nextLng']`, depois navegador) e fallback `pt-BR`. Idiomas: `pt-BR`, `en-US`, `es-ES`.
+- Trocar o idioma: Configurações > "Privacidade e idioma" > `setLanguage`; o provider chama `i18n.changeLanguage`.
+- Cobertura baixa: só `SettingsView` (títulos), o título e os filtros do Extrato e os nomes dos cards usados em Configurações usam `t()`. O restante está em português fixo.
 
-## Modal genérico (`Modal.tsx`)
+## `Modal` (portal) e `useDialog`
 
-Overlay `fixed inset-0 z-50`, cartão `max-w-sm` com título e botão X; conteúdo com `max-h-[80vh]` e rolagem. Fecha pelo X ou pelo backdrop. **PR #1 adicionou** `role="dialog"`, `aria-modal`, `aria-label={title}` (`:23`) e `aria-label="Fechar"` no X (`:28`), e removeu o `dark:text-slate-800`. Ainda abertos: fechar com Esc e foco preso (o código atual não tem handler de teclado).
+`src/shared/ui/Modal.tsx`:
+- Renderizado com `createPortal` em `document.body` (não fica preso a ancestrais com `transform`, como a gaveta do menu); só monta quando `isOpen`.
+- `role="dialog"`, `aria-modal="true"`, `aria-label={title}`, `tabIndex={-1}`; cartão `max-w-sm` com título e botão "Fechar" 44 px; conteúdo com `max-h-[80vh]` e rolagem; clique no backdrop fecha.
 
-## Modal "Organizar Dashboard"
+`src/shared/ui/useDialog.ts` (usado por `Modal` e pela gaveta do menu):
+- **Esc** chama `onClose`, só no dialog do **topo** (pilha de dialogs abertos: modal sobre gaveta).
+- **Foco**: ao abrir, vai para o 1º elemento focável (ou o próprio container); **Tab/Shift+Tab** ficam presos dentro; ao fechar, o foco volta ao elemento que abriu.
+- Limitações conhecidas (aberto): Shift+Tab escapa do dialog se o foco estiver no próprio container; o foco inicial no 1º focável (o botão "Fechar") pode sobrescrever o `autoFocus` de campos em modais de formulário (a confirmar em execução). Ver README, R6.
 
-Existe em dois lugares com código duplicado: `Dashboard.tsx:154-198` (botão `tune` ao lado do seletor de mês) e `ManagementViews.tsx:929-971` (Configurações > "Personalizar Home").
+## Rede de proteção: `ErrorBoundary`, `lazyWithRetry`, `PageFallback`
 
-- Lista os cards na ordem de `settings.dashboardLayout`; cada linha mostra o ícone `drag_indicator`, o nome e as setas ↑/↓ (desabilitadas nos extremos).
-- Reordena por *drag and drop* HTML5 (não funciona em toque) ou pelas setas. Cada movimento salva na hora (`updateDashboardLayout`). Não há cancelar: "Concluir"/"Confirmar" só fecha.
-- **Não permite mostrar ou ocultar cards.** O layout padrão (`constants.ts:74`) não inclui `GAMIFICATION`, então o widget de gamificação nunca aparece para usuários novos e não há como adicioná-lo.
-- O nome do card `EXPENSES_CHART` usa `t('sidebar.extract')` = "Extrato Completo" (`Dashboard.tsx:41`), mas o card é um gráfico de despesas.
-- No modo real, o layout fica só em `localStorage['finance_app_prefs']` e não é relido na inicialização (a carga real não lê `finance_app_prefs`, `AppProvider.tsx:136-160`). Volta ao padrão a cada recarga (a confirmar).
+- **`lazyWithRetry`** (`src/app/lazyWithRetry.ts`): `React.lazy` resiliente. Tenta `import()` de novo uma vez; se ainda falhar, **recarrega a página uma única vez** (flag `sessionStorage['chunk_reload_once']`; limpa a flag após um carregamento bem-sucedido) e, persistindo a falha, relança o erro para o `ErrorBoundary`. Todas as 18 telas de `App.tsx` usam `lazyWithRetry`. **Risco aberto**: se `sessionStorage` lançar exceção (leitura devolve `false` e gravação é ignorada) e o chunk falhar sempre, a página recarrega em loop (README, R5).
+- **`PageFallback`/`SuspenseOutlet`** (`src/app/layouts/PageFallback.tsx`): `<ErrorBoundary key={pathname}><Suspense fallback={<PageFallback />}><Outlet /></Suspense></ErrorBoundary>`. O shell (sidebar, header, nav) permanece montado; só a área da página mostra o fallback. `PageFallback` (`role="status"`) só mostra o texto "Carregando…" após 200 ms (evita piscar e não depende de animação CSS). O `key={pathname}` zera o erro ao navegar.
+- **`ErrorBoundary`** (`src/app/ErrorBoundary.tsx`): captura erro de render ou falha de chunk e mostra `EmptyState` `role="alert"` com "Algo deu errado ao carregar esta tela", texto "Verifique sua conexão e tente novamente..." e botão **Recarregar** (`window.location.reload()`). Há um boundary externo em `main.tsx` e um por rota em `SuspenseOutlet`. Teste: `navigation.spec.ts` "falha ao carregar o chunk de uma tela mostra o ErrorBoundary e mantem o shell".
+- **Autenticação em andamento**: `ProtectedRoute` e `PublicRoute` mostram `AuthLoadingScreen` (`role="status"` "Carregando") enquanto `isAuthLoading`.
+
+## Organizar o início
+
+Modal "Organizar início" do dashboard (botão `tune` ao lado do seletor de mês): ver [dashboard.md](dashboard.md). Em Configurações existe um modal "Organizar dashboard" duplicado que só reordena (ver [settings.md](settings.md)).
 
 ## Persistência e sessão (efeitos globais)
 
-- Demo: qualquer mudança de estado grava o estado inteiro em `localStorage` (`AppProvider.tsx:211-218`).
-- **Logout no demo** faz `setState(EMPTY_STATE)` (`:411-414`), que é gravado no `localStorage`. Isso **apaga todas as contas, transações, metas e cartões do demo**, sem aviso.
-- Fechamento automático de fatura roda sempre que muda a lista de cartões ou a quantidade de transações (`:253-330`). Ver [FUNCIONALIDADES.md](FUNCIONALIDADES.md).
-- `notificationService.init()` (OneSignal) e `belvoService` **nunca são chamados** em nenhuma tela.
+- Demo: toda mudança de estado grava o estado inteiro em `localStorage['finance_app_state_v4']`, mas só depois da hidratação (`hydratedRef`; evita o StrictMode sobrescrever o estado no dev server, BUG-25).
+- Real: grava só `{ settings }` em `localStorage['finance_app_prefs']`; as preferências são relidas na inicialização.
+- Fechamento automático de fatura roda quando mudam os cartões ou as transações (`computeInvoiceBills`); ver [FUNCIONALIDADES.md](FUNCIONALIDADES.md).
+
+## Problemas conhecidos
+
+- `useDialog`: Shift+Tab escapa do dialog com foco no container (README, R6).
+- `lazyWithRetry`: possível loop de reload (README, R5).
+- i18n com baixa cobertura (README, R13).
+- Sem `notificationService`/`belvoService`/`openAIService`: removidos do cliente no PR #3.

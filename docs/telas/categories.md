@@ -1,39 +1,47 @@
 # `/categories` — Categorias
 
-Arquivo: `src/pages/settings/ui/ManagementViews.tsx` (`CategoriesView`, `:321-383`) · Acesso: privada · Sem header nem nav inferior. Entrada: sidebar.
+Arquivo: `src/pages/settings/ui/CategoriesView.tsx` · Acesso: privada · Sem header nem nav inferior (usa `PageHeader`). Entrada: sidebar "Categorias".
 
 ## Objetivo
 
-Gerenciar as categorias de despesa e receita usadas em transações, gráficos e orçamentos.
+Criar, editar e excluir categorias de despesa e de receita.
 
-## Elementos
+## Elementos (ordem)
 
-1. ← Voltar + "Categorias" + botão **"+ Nova"**.
-2. Dois grupos, **Despesas** e **Receitas**. Cada linha mostra a bolinha colorida com ícone, o nome e uma seta; clicar abre a edição.
-3. **Modal "Nova Categoria" / "Editar Categoria"**: apenas o campo **Nome** (texto, obrigatório) e o botão "Salvar" (`:375-380`).
+1. `PageHeader` "Categorias".
+2. **Abas** (`role=tablist`): "Despesas (N)" e "Receitas (N)".
+3. Lista da aba: ícone colorido, nome, "Sem lançamentos" ou "N lançamentos", lápis "Editar categoria X" e lixeira "Excluir categoria X" (substituída por um cadeado desabilitado nas categorias padrão do modo real).
+4. Botão **"Nova categoria"**.
 
-## Regras de negócio
+### Modal "Nova categoria" / "Editar categoria"
+Tipo (Despesa / Receita), Nome (obrigatório, até 40 caracteres), Ícone (grade de ícones) e Cor (10 cores; as cores são dados gravados na categoria). Salvar muda para a aba do tipo escolhido.
 
-- Categorias padrão (`constants.ts:31-38`):
-  - despesas: Alimentação (limite 1500), Moradia (2000), Transporte (500), Lazer (400), Investimentos (1000);
-  - receita: Salário.
-- Investimentos é do tipo despesa.
-- Nova categoria: `addCategory` (grava no Supabase). Edição: `updateCategory` (**só no estado local**, sem chamada ao banco; `AppProvider.tsx:576`).
+### Modal "Excluir categoria?"
+- Categoria **com lançamentos**: informa quantos e pede para mudar a categoria deles antes; só botão "Entendi".
+- Sem lançamentos: "será removida. Essa ação não pode ser desfeita." (Cancelar / Excluir).
 
 ## Estados
 
 | Estado | Comportamento |
 |---|---|
-| Vazio | Nunca vazio (padrões). Se um grupo ficar sem itens, o card aparece vazio. |
+| Aba vazia | `EmptyState` "Nenhuma categoria de despesa/receita" + "Nova categoria". |
+| Falha ao excluir | `role=alert` "Não foi possível excluir “X”. Categorias padrão não podem ser excluídas; tente de novo se o problema persistir." (o estado local é revertido). |
+
+## Regras de negócio
+
+- Categorias padrão (`DEFAULT_CATEGORIES`, `c1` a `c6`) existem em memória; no modo real não são excluíveis.
+- `addCategory`, `updateCategory` e `deleteCategory` persistem também no modo real; `deleteCategory` é assíncrono e devolve `false` se o banco recusar.
+- A contagem de uso conta todos os lançamentos com a categoria (inclusive futuros e pendentes).
 
 ## Dados
 
-Lê e escreve `categories`. Serviço: `databaseService.createCategory` (só na criação).
+Lê `categories`, `transactions`. Escreve: `addCategory`, `updateCategory`, `deleteCategory`.
 
-## Problemas de usabilidade e bugs suspeitos
+## Cobertura e2e
 
-1. **O modal só tem o campo Nome:** os estados de ícone, cor e tipo existem (`:326-328`), mas não há controles na UI. Toda categoria nova é criada como **Despesa**, com ícone `restaurant` e cor laranja. Não há como criar categoria de **Receita** aqui. **Média**.
-2. Sem excluir categoria.
-3. Edição não persiste no modo real (`AppProvider.tsx:576`).
-4. Modo real: a criação grava `user_id='u1'` (`databaseService.ts:210`).
-5. As constantes `AVAILABLE_ICONS`/`AVAILABLE_COLORS` estão duplicadas entre `ManagementViews.tsx:13-26` e `TransactionForm.tsx:10-18` (estas últimas sem uso).
+`management.spec.ts` (Categorias): abas, criar de despesa (aparece também no formulário de transação), criar de receita, renomear, excluir sem lançamentos, excluir com lançamentos (bloqueado), persistência.
+
+## Problemas conhecidos
+
+- Categorias `is_default` vindas do banco mostram o botão excluir (o banco recusa e a UI mostra a mensagem de erro) (README, N8).
+- `deleteError` persiste ao trocar de aba (README, N8).

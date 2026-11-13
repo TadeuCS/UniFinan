@@ -1,39 +1,37 @@
-# `/reports` — Relatórios Avançados
+# `/reports` — Relatórios avançados (tela)
 
-Arquivo: `src/pages/settings/ui/ManagementViews.tsx` (`ReportsView`, `:420-579`) · Acesso: privada. A permissão `canViewReports` **não é verificada**. Sem header nem nav inferior. Entrada: sidebar.
+Arquivo: `src/pages/settings/ui/ReportsView.tsx` · Acesso: privada (`canViewReports` **não** é verificado) · Sem header nem nav inferior (usa `PageHeader`). Entrada: sidebar "Relatórios".
 
 ## Objetivo
 
-Analisar receitas e despesas de um mês: totais, fluxo diário e distribuição por categoria.
+Totais, fluxo e despesas por categoria por mês ou por ano.
 
-## Elementos
+## Elementos (ordem)
 
-1. ← Voltar + "Relatórios Avançados".
-2. Filtros: select de **mês** (janeiro–dezembro, `pt-BR`) e select de **ano** (2023, 2024, 2025, fixos).
-3. Três cards: **Receitas**, **Despesas**, **Saldo** (notação compacta).
-4. **"Fluxo Diário"**: barras empilhadas por dia (receita verde, despesa vermelha), com tooltip em R$.
-5. **"Despesas por Categoria"** (só se houver dados): rosca + legenda das 5 maiores com %.
-
-## Regras de negócio
-
-- Considera só transações `COMPLETED` do mês e ano escolhidos, em **todas** as contas, inclusive cartão.
-- Transferências não entram nos totais.
-- O estado `filterType` (ALL/EXPENSE/INCOME) existe (`:424`), mas não há controle na UI.
+1. `PageHeader` "Relatórios".
+2. `SegmentedControl` **Mês | Ano**.
+3. Seletores **Mês** (só no modo Mês) e **Ano**. Os anos vêm dos lançamentos + o ano corrente + o anterior (ordem decrescente), e o ano corrente é o padrão.
+4. Três cards: **Entradas**, **Saídas**, **Resultado**.
+5. **Fluxo diário** (modo Mês, 1 a 31) ou **Fluxo mensal** (modo Ano, jan a dez): barras de entradas e saídas (Recharts) com tooltip em reais.
+6. **Despesas por categoria**: rosca e lista das 5 maiores com o percentual sobre as saídas.
 
 ## Estados
 
-| Estado | Comportamento |
-|---|---|
-| Vazio | Cards em R$ 0, gráfico diário com barras zeradas e seção de categoria oculta. Sem mensagem. |
+Sem dados no período: `EmptyState` "Sem lançamentos efetivados neste período" ("Escolha outro período ou registre uma transação."); os 3 cards mostram R$ 0.
+
+## Regras de negócio
+
+- Só lançamentos **efetivados** (`COMPLETED`) que contam como fluxo (`countsAsFlow`): sem transferências, faturas e pagamentos de fatura; compras no cartão contam no dia da compra; o ajuste de saldo conta.
+- Datas por `dayOf` (dia local pretendido).
 
 ## Dados
 
-Lê `transactions`, `categories`.
+Lê `transactions`, `categories`, `accounts`. Não escreve.
 
-## Problemas de usabilidade e bugs suspeitos
+## Cobertura e2e
 
-1. **Ano atual ausente:** as opções são `[2023, 2024, 2025]` (`:507`), mas o estado inicial é o ano corrente (2026). O select mostra um valor inválido (o navegador exibe a 1ª opção, a confirmar) e não dá para voltar a 2026 depois de trocar. **Média**.
-2. Despesas do cartão são contadas junto com a fatura e o pagamento (a mesma dupla contagem do dashboard).
-3. Sem comparativo entre meses, sem exportação; filtro de tipo sem UI.
-4. Percentual da legenda divide por `totals.expense`; se as despesas somarem 0 (valores zerados), o resultado é `NaN%` (`:570`).
-5. Nome "Relatórios Avançados" promete mais do que entrega.
+`management.spec.ts` (Relatórios): carrega com filtros e estado vazio, seletor de ano inclui o ano corrente e o seleciona por padrão, transação do mês corrente aparece nos totais.
+
+## Problemas conhecidos
+
+`canViewReports` é ignorado: qualquer membro acessa os relatórios (README, R10).

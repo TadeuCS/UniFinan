@@ -1,69 +1,62 @@
 # Funcionalidades de ponta a ponta
 
-Status: **ok** = funciona; **parcial** = funciona com lacunas; **simulada** = UI existe mas o efeito é fixo ou falso; **quebrada** = falha; **inexistente** = só há código de serviço ou estado, sem UI.
+Estado no `main` `c28c08f`. Status: **ok** = funciona; **parcial** = funciona com lacunas (descritas); **depende de chave** = precisa de `VITE_GEMINI_API_KEY` no cliente (risco R1, ver [README.md](README.md)); **inexistente** = só há estado ou código sem UI. "Modo real" = Supabase; "demo" = `localStorage`. A coluna e2e cita o spec em `e2e/` (todos rodam em modo demo).
 
-"Persistência real" = gravação no Supabase no modo não-demo.
-
-| # | Funcionalidade | Telas envolvidas | Status | Resumo / onde falha |
+| # | Funcionalidade | Telas | Status | Resumo e e2e |
 |---|---|---|---|---|
-| 1 | Login Google (OAuth) | `/login` | ok (real) / simulada (demo) | `supabase.auth.signInWithOAuth`. No demo, o botão abre um fluxo que imita a tela do Google. |
-| 2 | Login por Magic Link | `/login` | ok (real) | `signInWithOtp`; feedback por `alert`. |
-| 3 | Perfis locais e troca de conta (demo) | `/login` | ok | `localStorage['finance_saved_profiles']`. |
-| 4 | Logout | Sidebar, `/settings` | parcial | Sem confirmação; no demo apaga todos os dados (`AppProvider.tsx:411-414`). |
-| 5 | Cadastrar despesa ou receita simples | `/new-transaction` (via FAB ou Quick Actions) | ok | Atualiza o saldo se efetivada; +10 pontos. Sem validação de valor, categoria ou conta. |
-| 6 | Cadastrar despesa pendente (agendada/provisionada) | `/new-transaction`, `/` | ok | Switch "Pendente"; entra no "Saldo Projetado". Não há ação para efetivar depois: `toggleTransactionStatus` é vazio (`AppProvider.tsx:600`); só editando o status, e o saldo não é ajustado. |
-| 7 | **Cadastrar despesa parcelada** | `/new-transaction` > Mais Opções > Parcelado | **quebrada** | A UI coleta 2–60 parcelas, mas `addTransaction` ignora `options.recurrence`. Grava um único lançamento com o valor total. |
-| 8 | Despesa fixa / assinatura recorrente | `/new-transaction` > Fixo | **quebrada** | Mesmo motivo do item 7: nenhuma ocorrência futura é criada. |
-| 9 | Transferência entre contas | `/new-transaction` (Transf.) | **quebrada** | Não há campo de destino; cria só o débito na origem (`AppProvider.tsx:537`). |
-| 10 | Compra no cartão de crédito | `/new-transaction` (select Conta/Cartão) | parcial | Grava com `creditCardId`; não mexe no saldo. Conta em dobro no dashboard (compra + fatura). |
-| 11 | Editar transação | `/transactions` → `/edit-transaction/:id`; `/edit-credit-card/:id` (modal) | parcial | Não recalcula saldo; o formulário pode ser resetado por mudanças em `transactions`. |
-| 12 | Excluir transação | — | inexistente | Nenhuma tela nem ação no provider. |
-| 13 | **Scan de cupom com IA** | Quick Action "Scan" → `/new-transaction?scan=true`; botão scan do formulário | parcial / quebrada pela configuração | Gemini `analyzeReceiptImage` preenche valor, data, descrição e categoria. A chave lida é `VITE_API_KEY`, mas o `.env.example` documenta `VITE_GEMINI_API_KEY`. `mimeType` fixo `image/jpeg`. A abertura automática por `?scan=true` provavelmente é bloqueada pelo navegador. |
-| 14 | **Importar fatura PDF com IA** | Quick Action "Fatura PDF" ou `/settings` → `/import-invoice` | **simulada** | O PDF não é lido; envia um texto fixo à IA ou cai em 2 itens mock. Grava na conta `'a1'`, com data de hoje e sem cartão. |
-| 15 | Extrato com busca e filtros | `/transactions` | ok | Busca, período, status, categoria, conta e faixa de valor. |
-| 16 | Dashboard mensal (saldo atual/projetado, entradas/saídas, resultado) | `/` | parcial | Contagem dupla de cartão; transferências contadas como saída; saldo de meses passados ignora o saldo inicial. |
-| 17 | Navegar por meses no dashboard | `/` | ok | Quick Actions só aparecem no mês atual. |
-| 18 | Organizar cards do dashboard | `/` (botão `tune`), `/settings` | parcial | Só reordena (drag HTML5 ou setas). Não mostra nem oculta cards; o widget Gamificação fica fora do padrão. |
-| 19 | Cadastrar conta | `/new-account` | parcial | Formulário ok, mas nenhum link chega à rota (`/add-account` quebrado). Modo real grava `user_id='u1'`. |
-| 20 | Detalhe e extrato da conta | `/accounts` ou widget → `/edit-account/:id` | parcial | Extrato agrupado por dia; "Depositar" e "Transferir" sem ação. |
-| 21 | Ajustar saldo / excluir conta | `/edit-account/:id` | parcial | O ajuste sobrescreve o saldo sem lançamento; a exclusão apaga as transações locais. |
-| 22 | Cadastrar e editar cartão | `/new-credit-card`, `/edit-credit-card/:id` | **quebrada (inalcançável)** | Links apontam para `/add-card` e `/edit-card/:id`. |
-| 23 | Fatura aberta e histórico de faturas | widget Cartões, `/edit-credit-card/:id` | parcial | `getCardStats` sem limite superior de data; `/cards` mostra `currentInvoice` (sempre 0). |
-| 24 | Fechamento automático de fatura | global (`AppProvider.tsx:253-330`) | parcial | Cria a despesa pendente "Fatura <cartão>" no vencimento. Match frágil por descrição; usa a 1ª conta se não houver vínculo. |
-| 25 | Pagar fatura | `/edit-credit-card/:id` (modal) | parcial | Debita a conta; baixa a fatura pendente de **mesmo valor** com "Fatura" na descrição, que pode ser de outro cartão. Pagamento parcial não baixa nada. |
-| 26 | Categorias (criar/editar) | `/categories`; modal "Nova" no formulário de transação | parcial | O modal só tem nome; toda categoria nova de `/categories` é despesa. Edição não persiste no modo real; sem exclusão. |
-| 27 | Orçamentos por categoria | `/budgets`, widget "Metas do Mês" em `/` | parcial | Define o limite; o consumo aparece só no dashboard; não persiste no modo real. |
-| 28 | Metas (sonhos) e simulação de prazo | `/goals` | **quebrada** sem metas (falta import de `EmptyState`); parcial com metas | Criar meta (admin) com simulação "N meses"; sem editar ou excluir. |
-| 29 | Aporte em meta | `/goals` (modal Investir) | parcial | Debita a origem e soma na meta; a conta destino não é creditada. |
-| 30 | "Dica da IA" em metas | `/goals` | **simulada** | Texto fixo (`Goals.tsx:212`). |
-| 31 | Gamificação: pontos | global | parcial | +10 por qualquer lançamento. |
-| 32 | Gamificação: nível, sequência, conquistas | `/gamification`, header | **simulada** | Valores nunca mudam; o header calcula outro nível. |
-| 33 | Recompensa sugerida por IA | `/gamification` | parcial | Gemini `getGamificationAdvice`; o erro vira texto persistido; chave `VITE_API_KEY`. |
-| 34 | Relatórios mensais | `/reports` | parcial | Totais, fluxo diário, pizza por categoria; ano limitado a 2023–2025. |
-| 35 | Membros: convidar, link WhatsApp, código de 6 dígitos, ativação | `/members` → `/login?invite=` | **simulada** | Só funciona no mesmo navegador do admin; não persiste no modo real; "link inválido" nunca é exibido. |
-| 36 | Permissões por membro | `/members`, nav inferior, `/goals` | parcial | `canManageTransactions` só esconde o FAB; `canViewReports` não é usado; não há UI para editar. |
-| 37 | Indicar o app (share) | Sidebar | ok | `navigator.share` ou cópia de `https://unifinan.app`. |
-| 38 | **Notificações in-app** | Sino do header → `/notifications` | parcial | Lista, filtros e marcar como lida funcionam; não há geração de notificações (só mock no demo). |
-| 39 | **Push (OneSignal) e preferências de notificação** | `/settings` | inexistente | `notificationService` nunca é inicializado; as preferências só são salvas. A chave REST do OneSignal estaria no bundle. |
-| 40 | **Open Finance (Belvo)** | `/settings` > Integrações | inexistente | Botão "Adicionar" sem ação; `belvoService` é 100% mock e não é usado; `connectOpenFinance` não é chamado. Segredos Belvo como `VITE_*`. |
-| 41 | Tema claro/escuro | Header (`ThemeToggle`), `/settings` | parcial | Dois estados independentes; as classes `dark:` seguem o SO (Tailwind v4 sem variante de classe). |
-| 42 | Ocultar saldo | Header (olho), `/settings` | **simulada** | Alterna a flag; nenhum valor é mascarado. |
-| 43 | Idioma (pt-BR/en-US/es-ES) | `/settings` | parcial | Só sidebar, configurações e parte do extrato são traduzidos. |
-| 44 | Biometria / PIN | `/settings` | **simulada** | Flag sem uso; PIN `000000` no estado sem UI. |
-| 45 | Assistente OpenAI | — | inexistente | `openAIService` não é usado por nenhuma tela; a chave estaria no bundle. |
-| 46 | Pagamentos Stripe, Upstash, Sentry, PostHog, câmbio | — | inexistente | Só variáveis em `.env.example`/`env.ts`; nenhum código. `VITE_STRIPE_SECRET_KEY` seria exposta no cliente. |
-| 47 | Persistência real (Supabase) | todas | parcial | Transações ok; contas, cartões, metas e categorias com `user_id='u1'`; edição de categoria e orçamento, membros, notificações e gamificação não persistem. |
+| 1 | Login Google (OAuth) | `/login` | ok (real) / desabilitado no demo | `signInWithOAuth`; no demo o botão fica desabilitado. Sem e2e. |
+| 2 | Login por link mágico (e-mail) | `/login` | ok (real) | `signInWithOtp`; feedback por `alert`. Sem e2e. |
+| 3 | Perfis locais (demo) | `/login` | ok | `localStorage['finance_saved_profiles']`; escolher, adicionar e remover perfil. `auth.spec.ts`. |
+| 4 | Logout | Sidebar, `/settings` | ok | Pede confirmação. Demo: só zera o usuário, **dados permanecem**. Real: `signOut` e limpa a memória. `auth.spec.ts`. |
+| 5 | Despesa ou receita simples | `/new-transaction` | ok | Valor > 0, conta e categoria obrigatórios; atualiza saldo se efetivada; +10 pontos. `transaction-form.spec.ts`. |
+| 6 | Lançamento pendente | `/new-transaction`, `/edit-transaction/:id` | ok | Switch "Já paguei/Já recebi" ↔ "Pendente"; efetivar editando o status ajusta o saldo (`toggleTransactionStatus`/`updateTransaction`). |
+| 7 | **Parcelado** | `/new-transaction` > Repetir > Parcelado | ok | 2 a 60 parcelas; valor informado = total, dividido em centavos exatos (resto na 1ª); "X (i/N)"; mensal; futuras `PENDING`. `transaction-form.spec.ts`. |
+| 8 | **Fixo** (recorrente) | `/new-transaction` > Repetir > Fixo | ok | Diário, Semanal, Mensal ou Anual; horizonte fixo de 30 dias, 26 semanas, 12 meses ou 3 anos (não há geração contínua). `transaction-form.spec.ts`. |
+| 9 | **Transferência entre contas** | `/new-transaction` (Transferência), detalhe da conta (Transferir) | ok | Origem e destino obrigatórios e diferentes; debita a origem e credita o destino; aparece como "Origem → Destino"; não é despesa. `transaction-form.spec.ts`, `accounts.spec.ts`. |
+| 10 | Compra no cartão | `/new-transaction` (select Conta/Cartão) | ok | `creditCardId`; nunca altera saldo; entra na fatura aberta; despesa no dia da compra. `transaction-form.spec.ts`, `credit-cards.spec.ts`. |
+| 11 | Editar transação | `/transactions` → `/edit-transaction/:id`; modal em `/edit-credit-card/:id` | ok | Reverte o efeito antigo e aplica o novo no saldo; formulário preenchido uma vez por id. `transaction-form.spec.ts`. |
+| 12 | **Excluir transação, com escolha de série** | `/edit-transaction/:id` | ok | Confirmação; em parcelado/fixo escolhe "Só esta" ou "Toda a série (N)"; reverte saldo, meta e reabre faturas de pagamento. `transaction-form.spec.ts` (excluir; a escolha de série sem teste dedicado). No modo real, a série perde o agrupamento ao recarregar (migração SQL pendente, R2). |
+| 13 | **Scan de cupom com IA** | `/new-transaction` (botão do cabeçalho; `?scan=true`) | depende de chave | Gemini preenche valor, data, descrição e categoria; só por gesto do usuário; falha → "Não foi possível ler a nota...". Sem e2e do caminho de sucesso. |
+| 14 | **Importar fatura por PDF** | `/import-invoice` | depende de chave | Escolhe o cartão e o PDF (até 10 MB), IA extrai os itens, revisão com seleção/edição e aviso "Já lançado", importa como compras no cartão. Sem chave: erro claro, nada é criado. `invoice-import.spec.ts` (sem chave). Pendências: README, N6. |
+| 15 | Extrato com busca e filtros | `/transactions` | ok | Busca, chips de tipo, período (mês, "Ver tudo", De/Até), status, categoria, conta, faixa de valor; totais do período. `transactions.spec.ts`. |
+| 16 | Dashboard mensal | `/` | ok | Saldo previsto ou realizado, "Disponível hoje", entradas, saídas, resultado; sem dupla contagem de cartão; transferência não é despesa. `dashboard.spec.ts`. |
+| 17 | Navegar por meses | `/`, `/transactions`, `/budgets` | parcial | `DateNavigator` pula mês em dias 29 a 31 (R6). Quick Actions só no mês corrente. |
+| 18 | **Organizar o início** | `/` (botão "Organizar início"); `/settings` | ok | Mostrar/ocultar, reordenar com setas e "Restaurar padrão" em Início; Configurações só reordena. `dashboard.spec.ts`, `management.spec.ts`. |
+| 19 | Cadastrar conta | `/new-account` | ok | Tipo, banco, nome, saldo inicial. `accounts.spec.ts`. |
+| 20 | Detalhe e extrato da conta | `/edit-account/:id` | ok | Saldo, Depositar, Transferir, Editar, extrato por dia com busca. `accounts.spec.ts`. |
+| 21 | Ajustar saldo e excluir conta | `/edit-account/:id` | ok | Alterar saldo cria "Ajuste de saldo" (`adj`, conta no fluxo, sem pontos). Excluir apaga os lançamentos, devolve aportes e reabre faturas; bloqueada se paga fatura de cartão. `accounts.spec.ts`. |
+| 22 | Cadastrar e editar cartão | `/new-credit-card`, `/edit-credit-card/:id` | ok | Apelido, cor, limite, fechamento, vencimento, conta pagadora. **Sem exclusão de cartão** (R4). `credit-cards.spec.ts`. |
+| 23 | Fatura aberta e histórico | widget Cartões, `/cards`, `/edit-credit-card/:id` | ok | `currentInvoice` derivado (compras do ciclo, com limite superior de data); histórico de 12 meses. `credit-cards.spec.ts`. |
+| 24 | Fechamento automático de fatura | global (`computeInvoiceBills`) | ok | Cria "Fatura <cartão>" `PENDING` (memo, não mexe no saldo) no vencimento do ciclo fechado; não duplica. Só verificação unitária. |
+| 25 | **Pagamento parcial de fatura e estorno** | `/edit-credit-card/:id` (modal "Pagar fatura"); `/edit-transaction/:id` | ok | Baixa só faturas do mesmo cartão, da mais antiga para a mais nova; parcial reduz o valor e mantém pendente; excluir o pagamento ou torná-lo "pendente" reabre as faturas. Sem e2e (unitário). Pendências: editar valor de pagamento efetivado não rebaixa; pagamentos antigos sem `settledBills` não reabrem (R9). |
+| 26 | Categorias (criar, editar, excluir) | `/categories`; modal "Nova" no formulário de transação | ok | Tipo, ícone e cor; excluir só sem lançamentos; padrão do modo real não excluível. `management.spec.ts`. |
+| 27 | Orçamentos por categoria | `/budgets`, widget Orçamentos | ok | Limite mensal editável (persiste); consumo com barra e alertas (≥ 90%, estourado). `management.spec.ts`. |
+| 28 | **Metas** (criar, editar, excluir) | `/goals` | ok | Admin cria, edita e exclui; simulação "N meses"; membro só vê e guarda. `goals.spec.ts` (criar e aporte; editar/excluir sem teste dedicado). |
+| 29 | **Aporte em meta** | `/goals` (modal "Guardar dinheiro") | ok | Transferência da origem para o destino, soma na meta, não é despesa; excluir o aporte devolve à meta. `goals.spec.ts`. |
+| 30 | **Conquistas derivadas** | `/gamification`, sidebar, widget | ok | Pontos (+10 por operação, 0 em ajuste de saldo), nível (1000 pontos), sequência e 3 conquistas calculados dos dados. `gamification.spec.ts`. |
+| 31 | Recompensa sugerida por IA | `/gamification` | depende de chave | Gemini; erro vira mensagem, sem persistir o texto de erro. `gamification.spec.ts` (sem chave). |
+| 32 | Relatórios | `/reports` | ok | Mês ou ano, anos dinâmicos, fluxo e despesas por categoria. `management.spec.ts`. |
+| 33 | **Convite de membros** | `/members` → `/login?invite=` | parcial | Gera link (5 min) e código de 6 dígitos, copiar, WhatsApp; aceite com e-mail e (se expirado) código. **Só no `localStorage` do navegador do admin**; sem persistência no modo real (R3). `management.spec.ts`, `auth.spec.ts`. |
+| 34 | Permissões por membro | `/members`, nav, atalhos | parcial | `canManageTransactions` só esconde atalhos; `canViewReports` sem efeito; sem UI de edição (R10). |
+| 35 | Convidar amigos (share) | Sidebar | ok | `navigator.share` ou cópia de `https://unifinan.app`. |
+| 36 | Notificações in-app | `/notifications` | parcial | Lista, filtro e marcar como lida; **nada gera notificações** (só mock no demo). `notifications.spec.ts`. |
+| 37 | Lembretes e push | `/settings` | inexistente | Só salva `notificationSchedule`; nenhum envio. |
+| 38 | Open Finance | `/settings` | inexistente | Selo "Em breve"; `connectOpenFinance` sem chamador. |
+| 39 | **Tema claro, escuro e sistema** | header (`ThemeToggle`), `/settings` | ok | Estado único `settings.theme`; "Sistema" acompanha o SO; `.dark` em `<html>`. `dashboard.spec.ts`, `management.spec.ts`. |
+| 40 | **Ocultar valores** | header, `/accounts`, `/settings` | ok | Mascara todo valor monetário (`R$ •••••`) via `useMoney`. `dashboard.spec.ts`, `accounts.spec.ts`, `management.spec.ts`. |
+| 41 | Idioma (pt-BR, en-US, es-ES) | `/settings` | parcial | Só `/settings` e título/filtros do extrato são traduzidos (R13). `management.spec.ts`. |
+| 42 | Biometria e PIN | — | inexistente | Estado e funções no provider, sem UI. |
+| 43 | Página não encontrada | `*` | ok | `NotFound` com "Voltar ao início". `navigation.spec.ts`. |
+| 44 | Falha de carregamento de tela | global | ok | `lazyWithRetry` (retry + 1 reload), `ErrorBoundary` mantém o shell; risco de loop se `sessionStorage` falhar (R5). `navigation.spec.ts`. |
+| 45 | Persistência real (Supabase) | todas | parcial | Transações, contas, cartões, metas e categorias gravam com o `user_id` da sessão. Não persistem: membros, convites, notificações, gamificação. Colunas `to_account_id`, `parent_transaction_id`, `invoice_card_id`, `settled_bills` não gravadas (R2). Sem e2e. |
 
-## Risco de segurança: segredos no bundle
+## Regras transversais
 
-Todo `VITE_*` é inlinado no JavaScript entregue ao navegador. São segredos de servidor e não deveriam existir como `VITE_*`:
+- **Fatura e pagamento são memo/liquidação**: fora de receita, despesa, gráficos e orçamentos; a despesa é a compra.
+- **Ajuste de saldo** conta no fluxo do mês, mas não dá pontos, sequência nem conquistas.
+- **Patrimônio total em contas** (`/accounts`, todas as contas) × **Disponível hoje** (dashboard, só corrente e dinheiro).
+- Datas locais sem erro de fuso (`@shared/lib/date`); todo valor monetário passa por `useMoney`.
 
-| Variável | Onde aparece | Risco |
-|---|---|---|
-| `VITE_BELVO_SECRET_ID`, `VITE_BELVO_SECRET_PASSWORD` | `.env.example`, `src/shared/config/env.ts:9-10` | Acesso à conta Belvo (dados bancários de usuários). |
-| `VITE_STRIPE_SECRET_KEY` | `.env.example`, `env.ts:11` | Controle total da conta Stripe (cobranças e reembolsos). |
-| `VITE_UPSTASH_REST_TOKEN` | `.env.example`, `env.ts:13` | Leitura e escrita no Redis. |
-| `VITE_ONESIGNAL_API_KEY` | `notificationService.ts:8,129` | Envio de push para todos os usuários. |
-| `VITE_OPENAI_API_KEY`, `VITE_GEMINI_API_KEY`/`VITE_API_KEY` | `openAIService.ts:5`, `geminiService.ts:4` | Uso da cota e custos por terceiros. |
+## Segurança: segredos no bundle
 
-Recomendação (fora do escopo desta doc): mover essas chamadas para Edge Functions ou backend e manter no cliente só `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` e IDs públicos.
+Todo `VITE_*` é inlinado no JavaScript do navegador. Estado atual: `.env.example` e `src/shared/config/env.ts` só definem `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_GEMINI_API_KEY`, `VITE_IS_DEMO_MODE` e `VITE_SKIP_LOGIN`. Os serviços Belvo, OneSignal e OpenAI e as variáveis de Stripe e Upstash foram removidos do cliente no PR #3. **A chave do Gemini continua exposta** (README, R1): mover as chamadas para uma Edge Function e remover a variável do cliente; até lá, usar chave restrita por domínio e cota. Nenhum valor real de chave aparece neste repositório.

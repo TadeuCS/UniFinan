@@ -1,63 +1,50 @@
-# `/goals` — Sonhos & Metas
+# `/goals` — Metas
 
-Arquivo: `src/pages/goals/ui/Goals.tsx` · Acesso: privada. Criar meta só para `user.role === 'ADMIN'`; aportar para qualquer um. Tem header e nav inferior.
+Arquivo: `src/pages/goals/ui/Goals.tsx` · Acesso: privada; criar, editar e excluir só `role=ADMIN` · Com header ("Metas") e nav inferior (mobile).
 
 ## Objetivo
 
-Cadastrar objetivos financeiros, acompanhar o progresso e registrar aportes.
+Acompanhar metas de economia (viagem, reserva, carro), calcular em quantos meses chegam lá e guardar dinheiro nelas (aporte).
 
-## Elementos
+## Elementos (ordem)
 
-1. Título "Sonhos & Metas" + botão **"Novo Sonho"** (só admin).
-2. **Estado vazio** (`:138-146`): `EmptyState` com ícone `flag`, "Nenhum sonho registrado", "Que tal planejar sua próxima viagem ou a casa própria?" e botão "Criar Primeiro Objetivo" (admin).
-3. **Cards de meta**, um por meta:
-   - ícone, nome, "Alvo: <deadline>", % (limitado a 100);
-   - "Guardado: R$ x" / "Meta: R$ y" e barra de progresso;
-   - selo "Meta: R$ m / mês" e botão **"Investir"** (abre o modal de aporte).
-4. **"Dica da IA"** (só com ao menos 1 meta, `:203-215`).
-5. **Modal "Novo Sonho"**:
+1. Título "Metas" e, para admin com metas, botão **"Nova meta"**.
+2. Resumo "Guardado em N meta(s)" + soma dos `currentAmount`.
+3. Um card por meta: ícone, nome, "Prazo: <data>", percentual, (admin) botões "Editar meta X" e "Excluir meta X", barra de progresso (`progressbar`), "R$ atual de R$ alvo", "R$ mensal/mês" e botão **"Guardar dinheiro"**.
 
-| Campo | Tipo | Obrigatório |
-|---|---|---|
-| Qual é o objetivo? | carrossel de 15 ícones | padrão `flight` |
-| Nome da Meta | texto | sim |
-| Quanto custa esse sonho? | `number` | sim |
-| Quanto guardar por mês? | `number` | sim |
-| Data Limite (Deadline) | `date` | sim |
+### Modal "Nova meta" / "Editar meta"
+Ícone (15 opções), Nome, Valor alvo (R$), "Quanto guardar por mês (R$)", Prazo. **Simulação ao vivo** (`role=status`): "Guardando R$ x por mês, você chega lá em N meses (aprox. <mês ano>)." (considera o já guardado na edição). Erros: "Preencha o nome e o prazo da meta.", "O valor alvo e o valor mensal precisam ser maiores que zero.", "O prazo não pode estar no passado." (só na criação).
 
-   Simulação ao vivo: "Guardando R$ m, você realiza seu sonho em N meses (aprox. mês/ano)", com N = ⌈alvo/mensal⌉ (`:56-69`). Botão "Criar Meta".
-6. **Modal "Investir em "<meta>""**:
-   - aviso "Dinheiro Guardado" (o valor "não aparecerá no seu saldo de transações do dia a dia");
-   - Valor do Aporte (`number`, step 0,01, obrigatório) e Data do Lançamento (`date`, obrigatório);
-   - Debitar de (Origem): select só com contas `CHECKING`/`CASH`, mostrando o saldo;
-   - Guardar em (Destino): select com todas as contas e o rótulo "(Investimento)" ou "(Conta Comum)". Sem conta de investimento ou poupança, aparece uma dica em vermelho;
-   - botão "Confirmar Investimento".
+### Modal "Excluir meta"
+"Os aportes já feitos continuam registrados como transferências entre suas contas; o dinheiro não é devolvido." Cancelar / "Excluir meta".
+
+### Modal "Guardar em "<meta>""
+Aviso "O valor sai da conta de origem e vai para a conta de destino. Entra no progresso da meta, mas não conta como despesa.". Campos: Valor do aporte, Data, **Debitar de** (contas corrente e dinheiro, com saldo) e **Guardar em** (todas as contas; padrão: 1ª poupança/investimento). Sem conta de origem: alerta "Nenhuma conta corrente ou dinheiro para debitar..." e botão desabilitado. Sem conta de poupança/investimento: dica para criar uma. Botão "Confirmar aporte".
 
 ## Estados
 
 | Estado | Comportamento |
 |---|---|
-| Vazio | `EmptyState` (`:140`) com ícone `flag`, "Nenhum sonho registrado" e CTA para admin. O import faltante foi **corrigido no PR #1** (`:3`). |
-| Carregando/erro | Não tratados. |
-| Demo | Começa sem metas, portanto mostra o estado vazio. |
+| Sem metas | `EmptyState` "Crie sua primeira meta" + "Criar meta" (admin) ou "Peça a um administrador da conta para criar a primeira." (membro). |
+| Membro (`MEMBER`) | Vê as metas e pode guardar dinheiro; não cria, edita nem exclui. |
+| Valores ocultos | Valores mascarados (a simulação usa `forceShow`). |
 
 ## Regras de negócio
 
-- `addGoal`: `currentAmount = 0`; grava no Supabase (com `user_id` errado, ver README).
-- `addGoalContribution` (`AppProvider.tsx:588-598`): cria uma `TRANSFER` "Investimento em Meta" a partir da conta de origem (debita o saldo e dá +10 pontos) e soma o valor em `goal.currentAmount`. **A conta destino não é creditada** (o parâmetro é ignorado).
-- O progresso não considera a deadline nem o atraso.
+- `currentAmount` só muda por aporte (editar a meta não altera o valor guardado; `updateGoal` edita nome, alvo, mensal, prazo e ícone).
+- Aporte (`addGoalContribution`): cria `TRANSFER` efetivada (`categoryId 'inv'`, `goalId`, descrição "Investimento em Meta") que **debita a origem e credita o destino** (se destino = origem, não há movimento entre contas) e soma na meta. Não é despesa (transferência). Dá +10 pontos.
+- Excluir ou editar a transação do aporte devolve ou ajusta o valor da meta (`goalDeltas`). Excluir a conta de um aporte também devolve o valor à meta.
+- Excluir a meta não apaga os aportes.
+- O progresso é limitado a 100% na barra.
 
 ## Dados
 
-Lê `goals`, `accounts`, `user`. Escreve `goals`, `transactions`, `accounts.balance`, `gamification`.
+Lê `goals`, `accounts`, `user.role`. Escreve: `addGoal`, `updateGoal`, `removeGoal`, `addGoalContribution` (no modo real, grava a meta e a transação no Supabase).
 
-## Problemas de usabilidade e bugs suspeitos
+## Cobertura e2e
 
-1. ~~Tela quebra sem metas (falta `import { EmptyState }`)~~ **Corrigido no PR #1** (B1).
-2. **"Dica da IA" é texto fixo:** "se você reduzir R$ 50 em "Lazer", alcançará a meta ... 1 mês antes" (`:212`), sem nenhuma chamada de IA. Informação falsa. **Média**.
-3. O aporte não credita a conta destino, apesar do aviso dizer "será transferido para sua conta de Investimento" (`:309`).
-4. Sem editar ou excluir meta, sem histórico de aportes.
-5. Sem validação de valores positivos nem de deadline no passado. O texto da simulação mostra o número cru ("R$ 150.5").
-6. Se não houver conta `CHECKING`/`CASH`, o select de origem fica vazio, mas `sourceAccountId` recebe `accounts[0]` (`:42-43`) e o envio passa com uma origem invisível.
-7. Não-admin vê "Investir", mas não "Novo Sonho": regra de permissão inconsistente.
-8. ~~Contraste: `dark:text-slate-800`~~ **Corrigido no PR #1** (B34).
+`goals.spec.ts`: estado vazio sem quebrar, criar a primeira meta, validação e Esc no diálogo, renderização com meta existente, aporte (debita origem, credita destino, atualiza progresso), sem conta de investimento/poupança orienta o usuário.
+
+## Problemas conhecidos
+
+Nenhum conhecido nesta tela. Editar e excluir meta não têm teste e2e dedicado.

@@ -1,29 +1,38 @@
-# `/cards` — Cartões de Crédito
+# `/cards` — Cartões de crédito
 
-Arquivo: `src/pages/settings/ui/ManagementViews.tsx` (`CardsListView`, `:298-319`) · Acesso: privada · Sem header nem nav inferior. Entrada: sidebar "Cartões de Crédito".
+Arquivo: `src/pages/settings/ui/CardsListView.tsx` · Acesso: privada · Sem header nem nav inferior (usa `PageHeader`). Entrada: sidebar "Cartões".
 
 ## Objetivo
 
-Listar os cartões com a fatura atual e dar acesso ao detalhe e à criação.
+Listar os cartões com fatura aberta, vencimento e uso do limite.
 
-## Elementos
+## Elementos (ordem)
 
-1. ← Voltar + "Cartões de Crédito" + link **"+ Novo Cartão"** → `/add-card`.
-2. Cards com gradiente: ícone, nome em fonte mono maiúscula, "Fatura Atual" e `R$ card.currentInvoice`. Clicar → `/edit-card/:id`.
+1. `PageHeader` "Cartões de crédito": voltar + botão "Importar fatura em PDF" (`/import-invoice`).
+2. **Faturas abertas (<mês>)**: soma de `currentInvoice` (fatura aberta derivada) de todos os cartões.
+3. Lista: cada cartão é link para `/edit-credit-card/:id` com gradiente, nome, "Fatura atual", barra de uso do limite (`progressbar`; âmbar a partir de 90%), "Fecha d mês · Vence d mês" e "Limite R$ x".
+4. Botão **"Novo cartão"** (`/new-credit-card`).
 
 ## Estados
 
 | Estado | Comportamento |
 |---|---|
-| Vazio | Lista vazia, sem mensagem nem CTA (que, de todo modo, estaria quebrado). |
+| Vazio | `EmptyState` "Nenhum cartão ainda" + "Cadastrar primeiro cartão". |
+| Valores ocultos | Valores mascarados. |
+
+## Regras
+
+- Fatura atual = compras do ciclo atual (com limite superior de data), não o campo legado.
+- Datas de fechamento e vencimento vêm de `getCardStats`.
 
 ## Dados
 
-Lê `creditCards`.
+Lê `creditCards` (com `currentInvoice` derivado) e `getCardStats`. Não escreve.
 
-## Problemas de usabilidade e bugs suspeitos
+## Cobertura e2e
 
-1. **Ambos os links levam a rotas inexistentes:** `/add-card` (`:302`) e `/edit-card/:id` (`:305`), resultando em tela totalmente em branco. Não há como criar ou abrir cartão pela UI. **Alta**.
-2. **"Fatura Atual" sempre R$ 0:** usa o campo legado `currentInvoice` (sempre 0, `AppProvider.tsx:561`; `databaseService.ts:38`) em vez de `getCardStats().openInvoiceAmount`. **Média**.
-3. Sem limite, uso, vencimento ou fechamento na lista.
-4. Sem estado vazio.
+`credit-cards.spec.ts`: lista vazia, criar cartão aparece em `/cards`, persiste, link abre a edição, "Novo cartão", compra entra na fatura atual, importar fatura a partir de `/cards`.
+
+## Problemas conhecidos
+
+Não há exclusão de cartão (README, R4).
