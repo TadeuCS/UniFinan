@@ -1,34 +1,33 @@
 # `/notifications` — Notificações
 
-Arquivo: `src/pages/dashboard/ui/NotificationsView.tsx` · Acesso: privada · Sem header nem nav inferior. Entrada: sino do header (com ponto vermelho se há não lidas).
+Arquivo: `src/pages/dashboard/ui/NotificationsView.tsx` · Acesso: privada · Sem header global nem nav inferior. Entrada: sino do header e item "Notificações" da sidebar.
 
 ## Objetivo
 
-Listar alertas e dicas do app e marcá-los como lidos.
+Listar avisos, filtrar não lidos e marcar como lidos.
 
-## Elementos
+## Elementos (ordem)
 
-1. ← Voltar (`/`) + título "Notificações".
-2. Chips de filtro: **Todas**, **Não lidas**, **Últimos 7 dias**.
-3. Lista ordenada por data decrescente. Cada item tem ícone (`warning` vermelho para `ALERT`, `tips_and_updates` azul para os demais), título, mensagem e data. Não lidas têm borda esquerda colorida.
-4. Clicar marca como lida (`markNotificationAsRead`). Não há navegação para o contexto.
+1. Voltar (`navigate('/')`) + título "Notificações".
+2. Filtro `Todas` / `Não lidas (N)` (`aria-pressed`) e **"Marcar todas como lidas"** (desabilitado sem não lidas).
+3. Lista agrupada por dia ("Hoje", "Ontem" ou data por extenso), do mais novo ao mais antigo. Cada item: ícone por tipo (`ALERT` aviso, `TIPS` dica, `SYSTEM`), título, horário (omitido quando a data só tem o dia), mensagem, botão **"Marcar como lida"** e ponto "Não lida".
 
 ## Estados
 
 | Estado | Comportamento |
 |---|---|
-| Vazio | Ícone `notifications_off` + "Nenhuma notificação encontrada.". |
-| Demo | 3 notificações mock (`constants.ts:53-57`): "Meta Atingida!", "Fatura Fechada", "Dica do dia", com datas da carga inicial. |
-| Modo real | Sempre vazio: nenhum código cria notificações, e não existe tabela de notificações. |
+| Sem notificações | `EmptyState` "Nenhuma notificação" ("Avisos de faturas, orçamentos e metas aparecem aqui."). |
+| Filtro "Não lidas" sem itens | "Tudo em dia". |
+| Demo | 3 notificações mock ("Meta Atingida!", "Fatura Fechada", "Dica do dia"). |
 
 ## Dados
 
-Lê e escreve `notifications` (só no estado local). Nenhum serviço.
+Lê `notifications`. Escreve: `markNotificationAsRead` (só estado local). O sino do header e a sidebar usam o mesmo contador.
 
-## Problemas de usabilidade e bugs suspeitos
+## Cobertura e2e
 
-1. **Nenhuma notificação é gerada pelo app** (fatura, orçamento estourado, metas). As preferências em `/settings` não têm efeito, e o OneSignal nunca é inicializado. **Média**.
-2. Sem "marcar todas como lidas" e sem excluir.
-3. Chips sem estilo escuro (`bg-slate-100 text-slate-800` sem `dark:`, `:33-35`).
-4. Item clicável é `div` sem papel de botão; botão voltar sem `aria-label` (`:28`).
-5. As notificações mock dizem "Meta ... 50%" e "fatura do Nubank" mesmo sem meta ou cartão cadastrados (dados falsos).
+`notifications.spec.ts`: estado vazio, lista e filtro, marcar todas, marcar uma, sino atualiza o nome acessível, voltar leva ao dashboard.
+
+## Problemas conhecidos
+
+- **Nada gera notificações**: só existem os mocks do demo; no modo real a lista é sempre vazia (não há tabela nem serviço de push ativo). As preferências de lembrete em Configurações só são salvas.

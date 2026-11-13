@@ -1,79 +1,65 @@
 # `/new-transaction` e `/edit-transaction/:id` — Formulário de transação
 
-Arquivo: `src/pages/transactions/ui/TransactionForm.tsx` · Acesso: privada. Sem header nem nav inferior; tela cheia com cabeçalho colorido próprio.
+Arquivo: `src/pages/transactions/ui/TransactionForm.tsx` · Acesso: privada. Sem header global nem nav inferior; tela cheia com cabeçalho próprio.
 
-Parâmetros de URL: `?type=EXPENSE|INCOME|TRANSFER` define o tipo inicial; `?scan=true` tenta abrir o seletor de câmera/arquivo na montagem (`:55-61`).
+Parâmetros de URL (só na criação): `?type=EXPENSE|INCOME|TRANSFER` define o tipo inicial; `?accountId=<id>` pré-seleciona a conta (ignora ids inexistentes; usado por "Depositar" e "Transferir" do detalhe da conta); `?scan=true` mostra o botão "Tirar foto do cupom" (**não abre a câmera sozinho**: a leitura só começa por gesto do usuário).
 
 ## Objetivo
 
-Lançar uma despesa, receita ou transferência, com opção de parcelamento ou recorrência e preenchimento por foto de cupom (IA). No modo edição, alterar uma transação existente.
+Lançar despesa, receita ou transferência, com parcelamento ou repetição e leitura de cupom por IA. No modo edição, alterar ou excluir uma transação existente.
 
 ## Elementos (ordem)
 
-### Cabeçalho colorido (vermelho = despesa, verde = receita, azul = transferência)
-- ← Voltar (`navigate(-1)`).
-- **Segmented control**: Despesa / Receita / Transf. "Transf." fica desabilitado quando o meio de pagamento é cartão.
-- Botão **scan** (`qr_code_scanner`; vira ampulheta enquanto analisa) → `<input type=file accept=image/* capture=environment>` oculto.
-- "Valor da Transação": `R$` + input `type="number"` grande, com `autoFocus` e placeholder "0,00". **É o único campo obrigatório** (`:117`), verificado só como string não vazia.
+1. **Cabeçalho**: "Voltar", título ("Nova transação" / "Editar transação"), botão "Ler cupom com a câmera" (só na criação; vira "Lendo o cupom" desabilitado enquanto analisa; `<input type=file accept=image/* capture=environment>` com `aria-label` "Foto do cupom").
+2. **Tipo** (`SegmentedControl`): Despesa / Receita / Transferência. Com cartão escolhido, Receita e Transferência ficam desabilitadas. Na edição, não é possível trocar transferência por outro tipo e vice-versa. Trocar de tipo limpa a categoria se ela não valer para o novo tipo e limpa os erros.
+3. **Valor** (`id tx-amount`, `type=number`, `autoFocus` na criação; rótulo "Valor total" no parcelado). Com parcelado mostra "Nx de R$ ...".
+4. **Descrição** (opcional; vazio vira "Despesa", "Receita" ou "Transferência").
+5. **Categoria** (`CategorySelector` com as categorias do tipo + "Nova"; oculto em transferência). Obrigatória (também na edição; mantém a original se o tipo não mudou, inclusive categorias de sistema como fatura/pagamento).
+6. **Conta ou cartão** (`Select` agrupado "Contas" / "Cartões de crédito"; em transferência vira "Conta de origem" e só lista contas) e **Conta de destino** (só em transferência; lista as contas diferentes da origem; padrão: a 1ª diferente) ou **Data** (`type=date`, padrão o dia local de hoje; em transferência a data vem abaixo).
+7. Aviso "Você ainda não tem nenhuma conta." + botão "Criar conta" (`/new-account`) quando não há contas. Aviso "Compra no cartão não mexe no saldo da conta. O dinheiro sai quando você paga a fatura." quando o cartão está escolhido.
+8. **Status**: Switch "Já paguei" / "Já recebi" ↔ "Pendente" (só para conta e não transferência; padrão efetivado). Transferência e compra no cartão são sempre efetivadas.
+9. **Repetir** (só na criação; Switch): segmentos **Parcelado** (stepper "N parcelas", 2 a 60; o valor informado é o **total**, dividido em centavos exatos com o resto na 1ª parcela; descrição "X (i/N)"; parcelas mensais; futuras ficam pendentes) ou **Fixo** (frequência Diário, Semanal, Mensal, Anual; repete o mesmo valor; cria lançamentos para os próximos 30 dias, 26 semanas, 12 meses ou 3 anos).
+10. Na edição de item de série: "Parcela i de N." ou "Faz parte de uma série fixa." + "A edição altera só este lançamento."
+11. **Salvar** ("Salvar despesa/receita/transferência" ou "Salvar alterações") e, na edição, **Excluir transação**.
 
-### Card principal
-| Campo | Tipo | Obrigatório | Observação |
-|---|---|---|---|
-| Descrição | texto | não | Placeholder muda por tipo. Vazio vira "Receita" ou "Despesa". |
-| Categoria | `CategorySelector` (grade de chips) + "Nova" | não | Lista só categorias do tipo atual. Oculto em transferência. "Nova" abre o modal *Nova Categoria*. |
-| Data | `date` | não (padrão hoje) | Salva como `new Date(data).toISOString()` (meia-noite UTC). |
-| Conta / Cartão | `select` com grupos "Contas" e "Cartões de Crédito" (prefixo 💳) | não | Oculto em transferência. Escolher um cartão força o tipo Despesa. |
-| Status | linha clicável + Switch: "Efetivado" ou "Pendente (Agendado)" | — | Só para conta (não cartão) e não transferência. Padrão: Efetivado. |
+### Modal "Nova categoria"
+Nome obrigatório; cria com o tipo atual (transferência vira despesa), ícone `category` e cor cinza. Não seleciona a categoria criada.
 
-### "Mais Opções (Repetição, Parcelamento)" (recolhível)
-- Switch "Repetir Lançamento?".
-- Abas **Parcelado (x Vezes)** / **Fixo (Assinatura)**.
-- Parcelado: stepper − N Parcelas + (mínimo 2, máximo 60).
-- Fixo: frequência Diário / Semanal / Mensal / Anual.
-
-### Botão de envio
-"Confirmar Despesa" ou "Confirmar Receita" (para transferência também diz "Despesa", `:367`). Ao salvar, navega para `/`.
-
-### Modal "Nova Categoria"
-Campo de nome e botão "Criar". Cria a categoria com o tipo atual, ícone `category` e cor cinza (`:382-388`). Não seleciona a categoria criada.
+### Modal "Excluir transação?"
+Texto "<descrição> será excluída e o saldo será ajustado." (+ "As faturas pagas por este pagamento voltam a ficar em aberto." se for pagamento de fatura). Em série (mais de 1 lançamento com o mesmo `parentTransactionId`): escolha **Só esta** ou **Toda a série (N lançamentos)**. Cancelar / Excluir.
 
 ## Estados
 
 | Estado | Comportamento |
 |---|---|
-| Analisando cupom | Ícone de ampulheta; nenhum overlay e nenhum bloqueio dos campos. |
-| Erro de leitura | `alert('Não foi possível ler a nota.')`. |
-| Edição de id inexistente | Formulário vazio. Salvar não faz nada (`find` falha), mas mesmo assim navega para `/`. |
-| Sem contas | O select fica vazio e a transação é salva com `accountId: ''`. |
+| Edição de id inexistente | Tela "Transação não encontrada" ("Ela pode ter sido excluída.") com botão "Ir para o extrato". |
+| Validação | Erros por campo com ícone + texto (`aria-invalid`/`aria-describedby`): valor > 0; conta (ou cartão); origem e destino diferentes; categoria; data real. |
+| Leitura de cupom | "Lendo o cupom…" (`role=status`); falha: "Não foi possível ler a nota. Digite os dados manualmente." (`role=alert`). Sem chave Gemini também cai nessa mensagem. |
 
-## Regras de negócio (via `AppProvider`)
+## Regras de negócio
 
-- `addTransaction` (`AppProvider.tsx:504-530`):
-  - gera o id e `userId`; status = `initialStatus` ou `COMPLETED`;
-  - se `COMPLETED` e não é cartão, ajusta o `balance` da conta (+ receita, − qualquer outro tipo);
-  - soma **+10 pontos** de gamificação;
-  - modo real: grava no Supabase e atualiza o saldo da conta.
-- Cartão: `accountId` = `linkedAccountId` do cartão; `creditCardId` preenchido; sempre `COMPLETED` (o switch não aparece, e o estado `isCompleted` fica como estava).
-- **Transferência** (`addTransfer`, `AppProvider.tsx:537`): cria **uma** transação `TRANSFER` que debita a conta de origem. A conta de destino (`toAccountId`) é ignorada e nunca creditada.
-- **Parcelamento/recorrência**: o objeto `recurrence` é montado (`:139-143`), mas `addTransaction` **ignora** `options.recurrence`. Nenhuma parcela futura é gerada; só um lançamento com o valor total.
-- Edição (`updateTransaction`): substitui a transação e grava no Supabase. **Não recalcula** o saldo da conta (mudar valor ou status deixa o saldo inconsistente).
-- Scan: `analyzeReceiptImage` (Gemini `gemini-2.5-flash`, `geminiService.ts:35-65`) devolve `amount`, `date`, `description` e `categoryGuess`. A categoria é escolhida por `includes` no nome.
+- Salvar na criação: `addTransaction` (ou `addTransfer`) e navega para `/`. Na edição: `updateTransaction` (reverte o efeito antigo no saldo e aplica o novo) e `navigate(-1)`.
+- Compra no cartão: grava `creditCardId` e `accountId` = conta vinculada ao cartão; **nunca** muda saldo; entra como efetivada.
+- Datas gravadas com `localDateToStorageISO` (sem erro de fuso).
+- Pontos: +10 por operação de criação (uma série conta uma vez).
+- Excluir: `deleteTransaction(id, 'ONE' | 'SERIES')` reverte saldo, devolve aporte à meta e reabre faturas se for pagamento.
+- Editar pagamento de fatura para "pendente" reabre as faturas baixadas (estorno); efetivar de novo baixa de novo.
+- O formulário de edição é preenchido uma única vez por `id` (mudanças em `transactions` não o resetam).
 
 ## Dados
 
-Lê `categories`, `accounts`, `creditCards`, `transactions`. Escreve `transactions`, `accounts.balance`, `categories`, `gamification.totalPoints`. Serviços: `databaseService.createTransaction/updateTransaction/updateAccount/createCategory`, `geminiService.analyzeReceiptImage`.
+Lê `categories`, `accounts`, `creditCards`, `transactions`. Escreve via `addTransaction`, `addTransfer`, `updateTransaction`, `deleteTransaction`, `addCategory`. Externo: `analyzeReceiptImage` (Gemini; exige `VITE_GEMINI_API_KEY`).
 
-## Problemas de usabilidade e bugs suspeitos
+## Permissões
 
-1. **Transferência sem campo de destino:** com tipo Transf., o select Conta/Cartão some (`:250`) e não existe select de conta destino. `toAccountId` fica com a 2ª conta, sem o usuário ver, e mesmo assim é ignorado (`AppProvider.tsx:537`). **Alta**.
-2. **Parcelamento e recorrência não geram lançamentos** (`AppProvider.tsx:504-530` ignora `options.recurrence`). A UI promete "x Vezes". **Alta**.
-3. Editar não ajusta o saldo da conta; não há botão de excluir. **Média**.
-4. `?scan=true` chama `fileInputRef.current?.click()` num `useEffect`, sem gesto do usuário (`:61`). Navegadores costumam bloquear isso (a confirmar). O efeito também roda a cada mudança em `transactions`.
-5. O efeito de edição depende de `transactions` (`:84`). Qualquer alteração na lista (p.ex. fatura automática) recarrega o formulário e apaga o que o usuário digitou.
-6. Data `AAAA-MM-DD` convertida para meia-noite UTC (`:120`). Em UTC-3, a lista mostra o dia anterior (a confirmar).
-7. Sem validação: valor 0 ou negativo, categoria vazia e conta vazia são aceitos (`:117`).
-8. Rótulo do botão "Confirmar Despesa" em transferências (`:367`).
-9. O scan envia sempre `mimeType: 'image/jpeg'` (`geminiService.ts:52`); PNG/HEIC podem falhar.
-10. Gemini lê `VITE_API_KEY` (`geminiService.ts:4`), mas o `.env.example` documenta `VITE_GEMINI_API_KEY`. Com a configuração documentada, o scan sempre falha. **Alta**.
-11. A categoria nova criada no modal não é selecionada; o modal não tem escolha de ícone e cor.
-12. A rota não respeita `canManageTransactions` (só o FAB some).
+O botão FAB, o do header e os Quick Actions somem sem `canManageTransactions`, mas a rota **não** é bloqueada.
+
+## Cobertura e2e
+
+`transaction-form.spec.ts`: carrega, alternar tipo, labels, validação, sem conta, criar despesa/receita, persistência, editar (recalcula saldo), excluir (confirmação, saldo), data padrão local, dia X no extrato, categoria rápida e regressões (parcelado, fixo, transferência, compra no cartão). `accounts.spec.ts`: Depositar e Transferir pré-selecionam a conta.
+
+## Problemas conhecidos
+
+- Leitura de cupom depende de chave Gemini no cliente (README, R1); sem teste e2e do caminho de sucesso.
+- `mimeType` vem do arquivo (`file.type`), padrão `image/jpeg`.
+- Em edição de pagamento de fatura já efetivado, mudar o valor não rebaixa nem reabre faturas (README, N10).

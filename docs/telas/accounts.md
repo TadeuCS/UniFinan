@@ -1,30 +1,38 @@
-# `/accounts` — Minhas Contas
+# `/accounts` — Contas
 
-Arquivo: `src/pages/settings/ui/ManagementViews.tsx` (`AccountsListView`, `:271-296`) · Acesso: privada · Sem header nem nav inferior. Entradas: sidebar "Contas Bancárias" e "Ver Todas" no widget do dashboard.
+Arquivo: `src/pages/settings/ui/AccountsListView.tsx` · Acesso: privada · Sem header nem nav inferior (usa `PageHeader`). Entradas: sidebar "Contas" e "Ver todas" do widget do dashboard.
 
 ## Objetivo
 
 Listar as contas com o saldo e dar acesso ao detalhe e à criação.
 
-## Elementos
+## Elementos (ordem)
 
-1. ← Voltar (`navigate(-1)`) + "Minhas Contas" + link **"+ Nova Conta"** → `/add-account`.
-2. Lista: bolinha do banco (letra) ou ícone (`wallet`/`account_balance`), nome, tipo (Conta Corrente / Investimento / Poupança / Dinheiro) e saldo `R$` (sem casas decimais fixas). Clicar abre `/edit-account/:id`.
+1. `PageHeader` "Contas": voltar (`navigate(-1)`) + botão olho ("Ocultar valores" / "Mostrar valores") que alterna `settings.isBalanceHidden`.
+2. **Patrimônio total em contas**: soma de **todas** as contas (corrente, poupança, investimento, dinheiro). Apoio: "Inclui poupança e investimentos · soma de N conta(s) · cartões de crédito não entram". Vermelho se negativo.
+3. Lista (cada item é link para `/edit-account/:id`): bolinha do banco (letra) ou ícone (`wallet`/`account_balance`), nome, tipo (Conta corrente, Investimento, Poupança, Dinheiro), saldo e seta.
+4. Botão **"Nova conta"** (`/new-account`).
 
 ## Estados
 
 | Estado | Comportamento |
 |---|---|
-| Vazio | Lista vazia, sem mensagem nem CTA. |
+| Vazio | `EmptyState` "Nenhuma conta ainda" + "Cadastrar primeira conta". |
 | Demo | 1 conta "Carteira" (Dinheiro, R$ 0). |
+| Valores ocultos | Total e saldos mascarados. |
+
+## Regras
+
+- "Patrimônio total em contas" difere de "Disponível hoje" do dashboard (só contas líquidas: corrente e dinheiro). Ver README, Decisões.
 
 ## Dados
 
-Lê `accounts`.
+Lê `accounts`, `settings.isBalanceHidden`. Escreve: `toggleBalanceVisibility`.
 
-## Problemas de usabilidade e bugs suspeitos
+## Cobertura e2e
 
-1. **"+ Nova Conta" leva a rota inexistente** `/add-account` (`:275`); a rota real é `/new-account`. É a única entrada de criação de conta do app. **Alta**.
-2. Sem total consolidado e sem separação por tipo (líquido × investimento).
-3. Sem estado vazio.
-4. Formatação `toLocaleString('pt-BR')` sem `minimumFractionDigits` (R$ 10,5 em vez de R$ 10,50).
+`accounts.spec.ts`: lista vazia, criar conta aparece na lista e no total, ocultar valores, contas seed e total (cartões não entram). Os testes aceitam o rótulo "Patrimônio total em contas".
+
+## Problemas conhecidos
+
+Nenhum conhecido nesta tela.

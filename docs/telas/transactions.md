@@ -1,53 +1,49 @@
-# `/transactions` — Extrato completo
+# `/transactions` — Extrato
 
-Arquivo: `src/pages/transactions/ui/TransactionsList.tsx` · Acesso: privada · Tem header e nav inferior.
+Arquivo: `src/pages/transactions/ui/TransactionsList.tsx` · Acesso: privada · Com header e nav inferior (mobile).
 
 ## Objetivo
 
-Listar todas as transações (de todas as contas e cartões), buscar, filtrar e abrir para edição.
+Listar as transações agrupadas por dia, com busca, filtros e totais.
 
-## Elementos
+## Elementos (ordem)
 
-1. **Título** "Extrato Completo" (i18n) + botão de filtro (ícone `filter_list`; mostra a contagem de filtros ativos, `:85-95`).
-2. **Busca rápida**: texto; compara com a descrição (sem diferenciar maiúsculas) ou com o valor como string (`:37-44`).
-3. **Resumo de filtros ativos**: só aparecem chips de "Data" (quando há data inicial) e de status, mais o link "Limpar" (`:110-117`).
-4. **Lista**, ordenada por data decrescente. Cada item mostra:
-   - barra colorida: verde = receita, índigo = cartão, vermelho = despesa, cinza = pendente;
-   - descrição, data (`toLocaleDateString()` no locale do navegador), selo "Pendente" e selo "Crédito";
-   - valor `+`/`-` R$. Transferência aparece com `-`.
-   - Clicar abre `/edit-transaction/:id`.
-5. **Modal "Filtros"** (`:164-227`):
+1. Título **"Extrato Completo"** (`t('transactions.title')`, traduzido) e botão de filtros (`filter_list`; `aria-label` "Filtrar transações, N filtros ativos"; mostra o contador).
+2. **Período**: por padrão o mês corrente (`DateNavigator` mínimo + "Ver tudo"); em "Todo o período" aparece "Ver por mês"; com De/Até preenchidos mostra "Período personalizado (De/Até)" (o seletor de mês é ignorado).
+3. **Busca** (`type=search`, "Buscar transações"): descrição ou valor.
+4. **Chips de tipo** (`aria-pressed`): Todas, Entradas, Saídas, Pendentes (com contador de pendentes).
+5. **Chips de filtros ativos** (um por filtro do modal; clicar remove) e "Limpar".
+6. **Totais**: "Entradas no mês/período" e "Saídas no mês/período" (só se houver transações).
+7. **Lista** agrupada por dia (`Hoje, 12 nov`, `Ontem, ...`, `Qua, ...`) com o líquido do dia. Cada linha é um botão: ícone da categoria (`swap_horiz` em transferência, `receipt_long` em fatura, `credit_score` em pagamento de fatura), descrição, selo "Pendente", linha de apoio ("Conta · Categoria", "Cartão X · Categoria" ou "Origem → Destino") e valor (`+` entrada, `−` saída, sem sinal em transferência).
 
-| Campo | Tipo | Observação |
-|---|---|---|
-| De / Até | `date` | Comparação `new Date(t.date)` com `new Date(início/fim)`. |
-| Descrição | texto | Filtro adicional à busca rápida. |
-| Status | select: Todos / Conciliado / Pendente | |
-| Categoria | select: Todas + todas as categorias | Não separa receita de despesa. |
-| Conta | select: Todas + contas | Filtra por `accountId`. Compras no cartão aparecem na conta vinculada. Não há filtro por cartão. |
-| Faixa de valor | 2 × `number` (Mín/Máx) | |
-
-Botões: "Limpar" (zera e fecha) e "Aplicar" (só fecha; os filtros já valem em tempo real).
+### Modal de filtros ("Filtros")
+De, Até, Descrição, Status (Todos, Conciliado, Pendente), Categoria, Conta (casa conta de origem **ou** destino), Valor mínimo, Valor máximo. Botões Limpar e Aplicar (os filtros valem na hora; Aplicar só fecha).
 
 ## Estados
 
 | Estado | Comportamento |
 |---|---|
-| Carregando | `SkeletonTransactionList` com 5 itens quando `isTransactionsLoading`. |
-| Vazio | Ícone `search_off` + "Nenhuma transação encontrada." (+ "Busca: ..." se houver busca). A mesma mensagem vale para "sem dados" e "sem resultado"; não há CTA para criar. |
-| Erro | Não tratado. |
+| Carregando | `SkeletonTransactionList` (5 linhas) enquanto `isTransactionsLoading` (modo real). |
+| Sem nenhuma transação | `EmptyState` "Nenhuma transação ainda" + botão "Nova transação". |
+| Sem resultado | `EmptyState` "Nenhuma transação encontrada" + "Limpar filtros" ou "Ver tudo". |
+| Valores ocultos | Todos os valores mascarados. |
+
+## Regras de negócio
+
+- Os totais e o líquido do dia contam só lançamentos **efetivados**, sem `TRANSFER` e sem fatura/pagamento de fatura (memo). Compras no cartão aparecem na lista e entram nos totais; o ajuste de saldo também conta.
+- Ordenação: dia decrescente, depois pelo horário armazenado.
+- Datas lidas com `dayOf` (dia local pretendido), sem erro de fuso.
+- Clicar numa linha abre `/edit-transaction/:id`.
 
 ## Dados
 
-Lê `transactions`, `categories`, `accounts`, `isTransactionsLoading`. Não escreve.
+Lê `transactions`, `categories`, `accounts`, `creditCards`, `isTransactionsLoading`. Não escreve.
 
-## Problemas de usabilidade e bugs suspeitos
+## Cobertura e2e
 
-1. Não há agrupamento por data nem total do período; a lista não tem paginação (renderiza tudo, com animação escalonada de 50 ms por item, `:133`).
-2. Não há como excluir uma transação aqui (nem em nenhuma outra tela).
-3. Os chips de filtro ativo ignoram categoria, conta, valor, descrição e "Até" (`:113-114`), mas a contagem os inclui.
-4. Item clicável é uma `div` sem papel de botão nem foco por teclado (`:127-134`).
-5. Categoria não aparece no item da lista.
-6. ~~Contraste baixo no escuro (`dark:text-slate-800`)~~ **Corrigido no PR #1** (B34).
-7. Rótulos parcialmente fixos ("De", "Até", "Todos", "Crédito", "Todas as Contas").
-8. Datas exibidas podem aparecer 1 dia antes em UTC-3 (a confirmar).
+`transactions.spec.ts`: vazio, estado vazio leva à nova transação, lista agrupada com totais, linha acessível por teclado, busca, chips Entradas/Saídas/Todas, modal de filtros (valor mínimo, Esc), clique abre edição. `transaction-form.spec.ts`: criar, editar e excluir refletem no extrato.
+
+## Problemas conhecidos
+
+- Com período De/Até ativo e sem resultado, a mensagem ainda diz "Navegue pelos meses" (README, N7).
+- Só o título e os filtros usam i18n (README, R13).

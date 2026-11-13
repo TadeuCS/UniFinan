@@ -1,58 +1,58 @@
 # `/settings` — Configurações
 
-Arquivo: `src/pages/settings/ui/ManagementViews.tsx` (`SettingsView`, `:581-974`) · Acesso: privada · Sem header nem nav inferior. Entrada: sidebar "Configurações".
+Arquivo: `src/pages/settings/ui/SettingsView.tsx` · Acesso: privada · Sem header nem nav inferior (usa `PageHeader`; título traduzido). Entrada: sidebar "Configurações".
 
 ## Objetivo
 
-Preferências de aparência, idioma, layout da home, notificações, segurança e integrações; também tem o logout.
+Preferências do app: tema, privacidade, idioma, organização do início, lembretes, integrações e conta.
 
-## Elementos (ordem)
+## Seções (ordem)
 
-### Bloco Geral
-| Linha | Controle | Efeito real |
-|---|---|---|
-| "Tema Escuro" | Switch Claro/Escuro | `setTheme` → classe `.dark`. Conflita com o `ThemeToggle` do header; as classes `dark:` seguem o SO (ver [layout-global.md](layout-global.md)). |
-| "Ocultar Saldos" | Switch Visível/Oculto | Alterna `isBalanceHidden`, que **não oculta nada** em nenhuma tela. |
-| "Idioma do App" | 3 botões: Português / English / Español | `setLanguage` → `i18n.changeLanguage`. Traduz só uma parte da UI. |
-| "Personalizar Home" | linha clicável | Abre o modal "Organizar Dashboard" (cópia do modal do dashboard; ver [layout-global.md](layout-global.md#modal-organizar-dashboard)). |
+### Aparência
+`SegmentedControl` **Tema**: Claro / Escuro / Sistema (`useTheme().setTheme`). Com "Sistema": "Segue a configuração do seu aparelho.". É o mesmo estado do botão de tema do header.
 
-### Notificações Inteligentes
-| Linha | Controles | Efeito real |
-|---|---|---|
-| Lembrete Diário ("Registrar gastos do dia") | Switch + `time` (padrão 20:00) | Só salva a preferência. |
-| Resumo Semanal ("Revisar orçamento e metas") | Switch + 7 botões de dia (D S T Q Q S S) + `time` (09:00) | Só salva a preferência. Os botões mostram só a 1ª letra, então "S" aparece duas vezes (SEG/SEX/SAB) e "Q" duas (QUA/QUI) (`:802`). |
-| Alertas de Contas ("Aviso de vencimento de fatura") | Switch | Só salva a preferência. |
+### Privacidade e idioma
+- Switch **"Ocultar valores"** ("Esconde saldos e valores em todas as telas"): `toggleBalanceVisibility`.
+- **Idioma**: Português / English / Español (`setLanguage`).
+- **Personalizar Home** (abre o modal "Organizar dashboard").
 
-### Segurança
-| Linha | Controle | Efeito real |
-|---|---|---|
-| Biometria ("Usar TouchID/FaceID para entrar") | Switch | Alterna `biometricsEnabled`; **nada usa esse valor**. `unlockApp`/PIN `000000` existem no provider sem UI. |
+### Notificações
+Preferências salvas em `settings.notificationSchedule`:
+- **Lembrete diário** (Switch) + horário (`type=time`).
+- **Resumo semanal** (Switch) + dia da semana (Dom, Seg, ... com `aria-label` do nome completo) + horário.
+- **Vencimento de fatura** (Switch).
+Nota na tela: "Estas preferências ficam salvas neste aparelho; o envio de lembretes ainda não está ativo."
 
 ### Integrações
-| Linha | Controle | Efeito real |
-|---|---|---|
-| Open Finance ("Sincronizar bancos automaticamente") | Botão "Adicionar", ou selo "Disponível" se habilitado | O botão **não tem `onClick`** (`:895`). `connectOpenFinance` e `belvoService` nunca são chamados. |
-| Importar Fatura PDF ("Conciliação automática via IA") | linha clicável | Navega para `/import-invoice`. |
+- **Importar Fatura PDF** → `/import-invoice`.
+- **Open Finance**: selo "Em breve" (sem ação; `connectOpenFinance` existe no provider, mas nenhuma tela o chama).
 
-### Rodapé
-- Botão **"Sair da Conta"** → `logout`, sem confirmação. No demo, apaga todos os dados.
-- Texto "UniFinan v1.2.0" (`:925`), mas `package.json` está em `1.1.8`.
+### Conta
+Avatar com iniciais, nome e e-mail; botão **"Sair da conta"** abre o modal "Sair da conta?" ("Seus dados continuam salvos. Para voltar, entre de novo.").
+
+Rodapé: "UniFinan versão <versão do `package.json`>".
+
+### Modal "Organizar dashboard"
+Lista os cards **visíveis** com setas de mover para cima/baixo; "Confirmar" só fecha. **Não mostra nem oculta cards** (isso é feito no "Organizar início" do dashboard). O nome do card do gráfico usa `t('sidebar.extract')` ("Extrato Completo").
 
 ## Estados
 
-Sem estados vazio, carregando ou erro.
+Estático; as preferências persistem: demo no estado inteiro, real em `localStorage['finance_app_prefs']` (relidas na inicialização).
 
 ## Dados
 
-Lê `settings`, `user`. Escreve `settings.*` (demo: `localStorage['finance_app_state_v4']`; real: `localStorage['finance_app_prefs']`, que não é relido na inicialização, a confirmar).
+Lê `settings`, `user`. Escreve: `setTheme`, `toggleBalanceVisibility`, `setLanguage`, `updateDashboardLayout`, `updateNotificationPreferences`, `logout`.
 
-## Problemas de usabilidade e bugs suspeitos
+## Não existe na UI
 
-1. **Vários controles sem efeito:** Ocultar Saldos, Biometria, as 3 notificações e Open Finance "Adicionar" (`:895`). O usuário acredita estar protegido ou notificado. **Média**.
-2. Dois controles de tema divergentes; o tema não segue a escolha (classes `dark:` dependem do SO). **Média**.
-3. Cada linha repete o ícone duas vezes: um à esquerda e outro dentro da "pílula" do switch, com o rótulo de estado ("Ativado/Desativado") redundante ao switch (`:645-657` etc.). Linhas muito largas no mobile.
-4. Dias da semana ambíguos (S/S/S, Q/Q) (`:802`).
-5. Logout sem confirmação, e no demo apaga os dados (`AppProvider.tsx:411-414`). **Alta** no demo.
-6. Versão exibida divergente do pacote.
-7. Preferências do modo real não persistem entre sessões (a confirmar).
-8. Botão voltar sem `aria-label`; textos de descrição fixos em português.
+Biometria e PIN (`toggleBiometrics`, `unlockApp` e `settings.security` existem no provider/estado, sem tela), push (OneSignal), Open Finance real.
+
+## Cobertura e2e
+
+`management.spec.ts` (Configurações): seções principais, tema Escuro/Claro aplica/remove `.dark`, o tema é o mesmo do header, switch "Ocultar valores" com nome acessível e mascara o dashboard, idioma English e volta, switches de notificação com nome acessível, "Personalizar Home" abre o diálogo, "Sair da conta" leva ao login.
+
+## Problemas conhecidos
+
+- Lembretes e push não enviam nada; só salvam preferências.
+- O modal "Organizar dashboard" daqui só reordena e rotula o gráfico como "Extrato Completo" (README, N9).
+- i18n cobre pouco do app (README, R13).

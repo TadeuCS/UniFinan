@@ -1,63 +1,50 @@
-# `/new-credit-card` e `/edit-credit-card/:id` — Cartão de crédito
+# `/new-credit-card` e `/edit-credit-card/:id` — Cartão (cadastro, fatura e pagamento)
 
-Arquivo: `src/pages/credit-cards/ui/CreditCardForm.tsx` · Acesso: privada · Sem header nem nav inferior; tem barra de ação fixa no rodapé.
-
-> **Nenhum link do app chega a estas rotas.** O widget do dashboard e `/cards` apontam para `/add-card` e `/edit-card/:id`, que não existem.
+Arquivo: `src/pages/credit-cards/ui/CreditCardForm.tsx` · Acesso: privada · Sem header global nem nav inferior.
 
 ## Objetivo
 
-Cadastrar o cartão (limite, fechamento, vencimento, conta pagadora). No detalhe: ver a fatura aberta, o histórico de faturas e os lançamentos, editar lançamentos e pagar a fatura.
+Cadastrar e editar um cartão; no detalhe, acompanhar a fatura, pagar (total ou parcial), ver o histórico e editar lançamentos do cartão.
 
 ## Elementos (ordem)
 
-1. ← Voltar (`/`) e título "Novo Cartão de Crédito" ou "Detalhes do Cartão".
-2. **Prévia do cartão** (gradiente da cor escolhida):
-   - nome (ou "Nome do Cartão"), "Fatura Aberta: R$ x", "Fechamento: dia N", "Vence: dia M";
-   - em edição, botão de pagamento no canto (abre o modal Pagar Fatura).
-3. **Formulário** (não é um `<form>`; os `required` não têm efeito):
+1. Cabeçalho: "Voltar para cartões" (`/cards`) e título "Novo cartão de crédito" / "Detalhes do cartão".
+2. **Prévia do cartão** (`role=img`): gradiente, nome, "Fatura aberta R$ x", "Limite", "Fecha dia X · Vence dia Y".
+3. **Card "Fatura"** (só no detalhe): rótulo "Fatura a pagar" (com selo "Fechada") se há fatura pendente, senão "Fatura aberta"; valor da fatura pendente mais antiga ou da aberta; "Vence em <data>" (+ "mais N fatura(s) pendente(s)") ou "Nenhuma fatura fechada pendente. A fatura aberta fecha no dia X."; botão **"Pagar fatura"** (ou "Lançar pagamento" sem fatura fechada), desabilitado sem conta corrente/poupança.
+4. **Formulário**: Apelido do cartão, Cor (8 gradientes, `aria-pressed`), Limite total (R$), Dia de fechamento e Dia de vencimento (1 a 31), **Conta que paga a fatura** (só contas corrente e poupança; sem elas mostra alerta para criar uma conta). Botão "Cadastrar cartão" / "Salvar alterações".
+5. **Histórico de faturas** (só no detalhe): barras dos últimos 12 meses (compra após o dia de fechamento vai para a fatura do mês seguinte). Vazio: "Sem histórico de faturas.".
+6. **Lançamentos no cartão** (só no detalhe): lista de compras (data, parcela "i/N"); clique abre o modal "Editar lançamento". Vazio: "Nenhuma compra neste cartão" + "Nova compra".
 
-| Campo | Tipo | Obrigatório (validado em `handleSubmit`) |
-|---|---|---|
-| Apelido do Cartão | texto | sim (`alert` se vazio) |
-| Cor do Cartão | 8 bolinhas de gradiente (Roxo Nubank, Laranja Itaú, Vermelho Santander, Preto Black, Azul Caixa, Verde Elo, Dourado Gold, Rosa) | padrão roxo |
-| Limite Total | `number` step 0,01 | sim |
-| Dia Fechamento | select 1–31 | padrão 1 |
-| Dia Vencimento | select 1–31 | padrão 10 |
-| Vínculo de Pagamento | select de contas `CHECKING`/`SAVINGS` com saldo | sim |
+### Modal "Pagar fatura"
+Texto com a fatura mais antiga em aberto e o vencimento (ou "Não há fatura fechada pendente. Informe o valor do pagamento."), Select "Pagar com a conta" (conta vinculada por padrão), "Valor do pagamento (R$)" (padrão: valor da fatura mais antiga), aviso de **pagamento parcial** ("restam R$ x em aberto nesta fatura") e "Data do pagamento". Erros: "Escolha a conta de pagamento.", "Informe um valor maior que zero.".
 
-4. **Detalhe (edição)**:
-   - "Histórico de Faturas": barras dos últimos 12 meses; compra após o dia de fechamento vai para o mês seguinte. Vazio: "Sem histórico de faturas.";
-   - "Lançamentos no Cartão": lista (descrição, data, valor, selo parcela `i/n` se existir). Clicar abre o modal **Editar Lançamento** (descrição, valor, data; Cancelar/Salvar). Vazio: "Nenhuma compra neste cartão.".
-5. **Barra fixa no rodapé**:
-   - criação: "Cadastrar Cartão";
-   - edição: "Salvar" + "Pagar Fatura" (se há fatura pendente) ou "Lançar Pagamento".
-6. **Modal "Pagar Fatura"**:
-   - Conta de Pagamento (select `CHECKING`/`SAVINGS`);
-   - Valor do Pagamento (`number`, pré-preenchido com a fatura pendente "Fatura <nome>" ou 0);
-   - texto "Fatura Atual (Fechada): R$ <valor digitado>" (repete o campo);
-   - Data do Pagamento;
-   - botão "Confirmar Pagamento".
+### Modal "Editar lançamento"
+Descrição, Valor, Data; Salvar chama `updateTransaction` (recalcula a fatura).
+
+## Estados
+
+| Estado | Comportamento |
+|---|---|
+| Cartão inexistente (`/edit-credit-card/<id inválido>`) | Volta para `/cards`. |
+| Validação | "Informe o apelido do cartão.", "Informe um limite maior que zero.", "Escolha a conta que paga a fatura. Crie uma conta corrente ou poupança antes." |
 
 ## Regras de negócio
 
-- **Fatura aberta** (`getCardStats`, `AppProvider.tsx:334-353`): soma das despesas do cartão com data > último fechamento, **sem limite superior** (parcelas ou compras futuras entram).
-- **Fechamento automático** (`AppProvider.tsx:253-330`): quando a data de fechamento passa, cria a despesa `PENDING` "Fatura <nome>" na data de vencimento, na conta vinculada (ou na 1ª conta), com a soma das despesas do ciclo. Só cria se ainda não existir uma com a mesma descrição e data.
-- **Pagar** (`payCreditCardInvoice`, `:602-621`): cria a despesa `COMPLETED` "Pagamento Fatura" (debita a conta, +10 pontos) e marca como `COMPLETED` **toda** transação `PENDING` cuja descrição contém "Fatura" e cujo valor é igual ao pago.
-- Editar lançamento: `updateTransaction` sem efeito no saldo.
+- Salvar chama `addCreditCard` / `updateCreditCard` e navega para `/cards`. `currentInvoice` é derivado no provider.
+- **Fechamento automático**: ao abrir o app e quando mudam cartões ou transações, `computeInvoiceBills` cria a fatura "Fatura <cartão>" (`PENDING`, `categoryId 'bill'`, `invoiceCardId`) no vencimento de cada ciclo já fechado, com a soma das compras do ciclo, na conta vinculada (ou a 1ª conta). Não duplica.
+- **Pagamento** (`payCreditCardInvoice`): cria despesa "Pagamento Fatura <cartão>" (`categoryId 'pay'`, efetivada) que debita a conta; baixa as faturas pendentes **só do mesmo cartão**, da mais antiga para a mais nova; a última coberta em parte tem o valor reduzido e continua pendente. Guarda o log (`settledBills`) no pagamento.
+- **Estorno**: excluir o pagamento (em `/edit-transaction/:id`) ou mudá-lo para "pendente" reabre as faturas baixadas.
+- Datas gravadas com `localDateToStorageISO`.
 
 ## Dados
 
-Lê `accounts`, `creditCards`, `transactions`. Escreve `creditCards`, `transactions`, `accounts.balance`. Serviços: `databaseService.createCard/updateCard/createTransaction/updateTransaction`.
+Lê `accounts`, `creditCards`, `transactions`, `getCardStats`. Escreve: `addCreditCard`, `updateCreditCard`, `payCreditCardInvoice`, `updateTransaction`.
 
-## Problemas de usabilidade e bugs suspeitos
+## Cobertura e2e
 
-1. **Rotas inalcançáveis** por links (`DashboardWidgets.tsx:48,59`; `ManagementViews.tsx:302,305`). **Alta**.
-2. **A barra fixa cobre a sidebar desktop:** `fixed bottom-0 left-0 right-0 z-50` (`:379`) fica sobre a sidebar `z-20`, escondendo o botão "Sair". No mobile, também sobrepõe o conteúdo final. **Média**.
-3. Pagamento parcial não baixa a fatura; pagamento de valor igual pode baixar a fatura de **outro** cartão (o match é por `includes('Fatura')` + valor, `AppProvider.tsx:615`). **Média**.
-4. Gastos do cartão contados em dobro ou triplo no dashboard (ver [dashboard.md](dashboard.md)).
-5. `linkedAccountId` inicia em `accounts[0]`, mesmo que seja Dinheiro ou Investimento, que não aparecem no select (`:30`, `:294`). O valor salvo difere do exibido.
-6. Sem excluir cartão; sem validar vencimento × fechamento; dia 31 em meses curtos vira dia 1–3 do mês seguinte (`dateUtils.ts:10-11`).
-7. Modais com classes só claras (`bg-slate-50`, `text-slate-800` sem `dark:`, `:404-448`).
-8. "Fatura Atual (Fechada)" só repete o valor digitado (`:422`).
-9. Eixo Y do gráfico usa "K0" para valores abaixo de 1.000 (`:319`).
-10. Modo real: o cartão é gravado com `user_id='u1'` (`databaseService.ts:161`).
+`credit-cards.spec.ts`: formulário carrega com labels e prévia, sem conta orienta a cadastrar, criar vinculado a conta, persiste, link abre edição, renomear, compra entra na fatura atual, barra de ações fixa não cobre a sidebar (desktop). A regra de pagamento parcial e estorno tem só verificação unitária (sem e2e).
+
+## Problemas conhecidos
+
+- Não há exclusão de cartão (README, R4).
+- No modo real, `invoice_card_id` e `settled_bills` não são gravados (migração SQL pendente, README, R2).

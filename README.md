@@ -9,6 +9,7 @@ Para entender profundamente como o projeto funciona e para onde ele vai, consult
 *   **[Changelog](./changelog.md)**: Histórico completo de funcionalidades e versões.
 *   **[Arquitetura](./architecture.md)**: Detalhes técnicos, stack, estrutura de pastas e fluxo de dados.
 *   **[Constituição](./constitutional.md)**: Visão de produto, missão e regras de design.
+*   **[Índice de docs/](./docs/README.md)**: telas e funcionalidades (estado atual), padronização de UI, riscos e pendências, e como rodar o e2e.
 
 ## 🚀 Funcionalidades Principais
 

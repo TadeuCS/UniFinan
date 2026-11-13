@@ -1,51 +1,44 @@
-# `/members` — Membros da Família
+# `/members` — Membros
 
-Arquivo: `src/pages/settings/ui/ManagementViews.tsx` (`MembersView`, `:51-269`) · Acesso: privada; todas as ações só para `user.role === 'ADMIN'`. Sem header nem nav inferior; entrada só pela sidebar.
+Arquivo: `src/pages/settings/ui/MembersView.tsx` · Acesso: privada; ações só `role=ADMIN` · Sem header nem nav inferior (usa `PageHeader`). Entrada: sidebar "Membros".
 
 ## Objetivo
 
-Convidar o parceiro ou outros membros, acompanhar convites pendentes e remover membros.
+Listar quem participa da família e (admin) convidar, ver o convite e remover membros.
 
-## Elementos
+## Elementos (ordem)
 
-1. Cabeçalho: ← Voltar (`navigate(-1)`), "Membros da Família" e **"+ Convidar"** (admin).
-2. Aviso amarelo para não-admin: "Você é um membro visualizador. Apenas Administradores podem gerenciar permissões e cadastros.".
-3. **Lista de membros** (cards):
-   - avatar (borda âmbar e ampulheta se pendente), nome, selos "Você" e "Pendente", e-mail, selo de papel "Administrador" ou "Membro";
-   - lixeira (admin, exceto a si mesmo) → `window.confirm` → `removeMember`;
-   - pendente com `accessCode`: faixa "Cód. Segurança: 123456";
-   - card pendente clicável (admin) abre o modal **"Acesso do Membro"**.
-4. **Modal "Convidar Membro"**: Nome (texto, obrigatório), Email (`email`, obrigatório), Switch "Administrador/Membro", botão **"Salvar e Gerar Link"**.
-5. **Modal "Acesso do Membro"**: nome, mais três ações:
-   - **"Enviar no WhatsApp"**: abre `wa.me` com `<origin><path>#/login?invite=<token>` e "(Válido por 5 minutos)";
-   - **"Gerar Novo Link"**: novo token, mais 5 min, limpa o código;
-   - **"Gerar Código de 6 Dígitos"**.
+1. `PageHeader` "Membros" e texto "Quem participa vê as mesmas contas, cartões e metas.".
+2. Aviso (se não admin): "Você é um membro visualizador. Apenas administradores podem gerenciar convites e membros.".
+3. Lista: iniciais, nome, selos "Você" e "Convite pendente", e-mail · papel (Administrador / Membro). Admin vê: botão "Ver convite de X" (membros pendentes) e "Remover X" (qualquer um, exceto ele mesmo).
+4. (Admin) botão **"Convidar"**.
 
-## Regras de negócio (`AppProvider.tsx:468-500`)
+### Modal "Convidar membro"
+Nome, E-mail e **Papel** (Membro: "Lança e edita transações." / Admin: "Também gerencia membros e convites."). "Gerar convite" cria o membro `PENDING` com `inviteToken` (válido por **5 minutos**) e permissões padrão `canManageTransactions` e `canViewReports` = `true`.
 
-- Novo membro: `status: 'PENDING'`, `inviteToken` (8 caracteres hex do UUID), expira em **5 minutos**, permissões sempre `canManageTransactions: true, canViewReports: true`.
-- O código de 6 dígitos (`Math.random`) libera convite expirado na tela de login.
-- Ativação ocorre no `/login` (`activateMember`).
+### Modal "Convite de acesso"
+Nome e e-mail, contagem regressiva do link ("O link vale por mais m:ss" ou "Link expirado. Gere um novo."), código de segurança (se gerado), e botões: **Copiar link** (`#/login?invite=<token>`), **Enviar no WhatsApp** (abre `wa.me` com a mensagem), **Gerar novo link** (renova o token e apaga o código) e **Gerar código de 6 dígitos**.
+
+### Modal "Remover membro?"
+"<nome> perde o acesso às contas, cartões e metas compartilhados." Cancelar / Remover.
 
 ## Estados
 
-| Estado | Comportamento |
-|---|---|
-| Vazio | Nunca vazio (o próprio usuário aparece). |
-| Demo | `MOCK_USER` "Arthur (Admin)" e `MOCK_PARTNER` "Sam (Membro)" (ativo, sem `status`). |
-| Modo real | Só o usuário logado; membros adicionados existem apenas em memória e somem ao recarregar (o estado real não é persistido em `localStorage`). |
+Demo: usuário "Arthur (Admin)" e o parceiro "Sam (Membro)". Modo real: só o usuário logado.
 
 ## Dados
 
-Lê e escreve `familyMembers` e `user`. Nenhum serviço de backend.
+Lê `user`, `familyMembers`. Escreve (só estado local): `addMember`, `removeMember`, `refreshMemberInvite`, `generateMemberAccessCode`. **Não há tabela de membros no Supabase.**
 
-## Problemas de usabilidade e bugs suspeitos
+## Permissões
 
-1. **Convite não funciona de verdade:** o token vive só no navegador do admin, então o convidado em outro aparelho recebe "link inválido" (que nem chega a aparecer, ver [login.md](login.md)). No modo real, nada é persistido. **Alta**.
-2. Validade de 5 minutos é curta demais para um convite por WhatsApp.
-3. O código de 6 dígitos usa `Math.random` e fica visível no card. O token tem só 32 bits. Isso é segurança apenas simulada.
-4. Não há edição de papel ou permissões de membro existente (`updateMember` existe, mas não é usado aqui). As permissões não podem ser escolhidas no convite.
-5. Depois de criar o convite, o modal fecha sem mostrar ou copiar o link; é preciso clicar no card pendente.
-6. Membro ativo (não pendente) não é clicável; não há detalhes.
-7. Avatares dependem do serviço externo `ui-avatars.com`.
-8. Selos e card sem estilos escuros (`bg-amber-100`, `bg-purple-100`, aviso `bg-yellow-50`).
+Não há UI para editar permissões de um membro; `canViewReports` não é verificado em nenhuma tela; `canManageTransactions` só oculta o FAB, os Quick Actions e o botão "Nova transação" do header.
+
+## Cobertura e2e
+
+`management.spec.ts` (Membros): carrega com o usuário atual e convidar membro (abre diálogo, valida, adiciona). O fluxo de aceite está em `auth.spec.ts`.
+
+## Problemas conhecidos
+
+- Convites e membros só existem no estado local; no modo real somem ao recarregar e só valem no navegador do admin (README, R3).
+- Permissões sem UI e `canViewReports` sem efeito (README, R10).

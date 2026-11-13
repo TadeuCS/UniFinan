@@ -1,145 +1,196 @@
 # Telas do UniFinan — índice
 
-Documentação gerada a partir da leitura do código (commit base `606af42`). Descreve **o que o código faz hoje**, não o comportamento desejado. Itens incertos estão marcados como **a confirmar**.
+Documentação gerada a partir da leitura do código no estado final do `main` (commit `c28c08f`, após os PRs #1 a #10). Descreve **o que o código faz hoje**, não o comportamento desejado. Itens incertos estão marcados como **a confirmar**.
 
-- Roteamento: `src/app/App.tsx` (`HashRouter`, URLs no formato `/#/rota`).
-- Estado global e regras de negócio: `src/app/providers/AppProvider.tsx`.
-- Cálculos do dashboard: `src/shared/hooks/useFinancialStats.ts`.
-- Persistência: modo demo (`VITE_IS_DEMO_MODE=true`) grava o estado inteiro em `localStorage['finance_app_state_v4']`; no modo real usa Supabase (`src/shared/api/databaseService.ts`) e grava só as `settings` em `localStorage['finance_app_prefs']`.
-- Elementos globais (layout, sidebar, header, nav inferior, tema, idioma, ocultar saldo): ver [layout-global.md](layout-global.md).
+- Roteamento: `src/app/App.tsx` (`HashRouter`, URLs no formato `/#/rota`). Todas as telas são carregadas por `lazyWithRetry` (ver [layout-global.md](layout-global.md)).
+- Estado global e regras de negócio: `src/app/providers/AppProvider.tsx` (ações) e `src/shared/lib/finance.ts` (regras puras: saldo, parcelas, faturas, gamificação).
+- Totais do mês: `src/shared/lib/monthStats.ts`; estatísticas do dashboard: `src/shared/hooks/useFinancialStats.ts`.
+- Persistência: modo demo (`VITE_IS_DEMO_MODE=true`) grava o estado inteiro em `localStorage['finance_app_state_v4']`; no modo real usa Supabase (`src/shared/api/databaseService.ts`) e grava só as `settings` em `localStorage['finance_app_prefs']` (relidas na inicialização).
+- Elementos globais (layout, sidebar, header, nav inferior, tema, idioma, ocultar valores, `Modal`, `ErrorBoundary`): ver [layout-global.md](layout-global.md).
 - Funcionalidades de ponta a ponta: ver [FUNCIONALIDADES.md](FUNCIONALIDADES.md).
+- Testes e2e e como rodar: ver [../README.md](../README.md) e `e2e/BUGS.md`.
 
 ## Tabela de rotas
 
-Legenda de status: **ok** = funciona como a UI promete; **parcial** = funciona com lacunas relevantes; **quebrado** = a ação principal falha ou a tela não renderiza.
+Legenda de status: **ok** = funciona como a UI promete; **parcial** = funciona com lacunas relevantes (descritas na coluna); **quebrado** = a ação principal falha. Nenhuma rota está quebrada no estado atual.
 
 | Rota | Tela | Arquivo | Acesso | Status | Doc |
 |---|---|---|---|---|---|
-| `/login` | Login / convite | `src/pages/auth/ui/Login.tsx` | Pública (`PublicRoute`: logado é redirecionado para `/`) | parcial | [login.md](login.md) |
-| `/` | Dashboard (Início) | `src/pages/dashboard/ui/Dashboard.tsx` | Privada | parcial | [dashboard.md](dashboard.md) |
-| `/transactions` | Extrato completo | `src/pages/transactions/ui/TransactionsList.tsx` | Privada | ok | [transactions.md](transactions.md) |
-| `/new-transaction` | Nova transação | `src/pages/transactions/ui/TransactionForm.tsx` | Privada; botão FAB oculto se `canManageTransactions=false` (rota não bloqueada) | parcial | [new-transaction.md](new-transaction.md) |
-| `/edit-transaction/:id` | Editar transação | `src/pages/transactions/ui/TransactionForm.tsx` | Privada | parcial | [new-transaction.md](new-transaction.md) |
-| `/import-invoice` | Importar fatura PDF | `src/pages/transactions/ui/InvoiceImport.tsx` | Privada | quebrado (usa texto mock) | [import-invoice.md](import-invoice.md) |
-| `/goals` | Sonhos & Metas | `src/pages/goals/ui/Goals.tsx` | Privada; criar meta só `role=ADMIN` | parcial (import de `EmptyState` corrigido no PR #1; aporte não credita destino) | [goals.md](goals.md) |
-| `/gamification` | Conquistas (gamificação) | `src/pages/gamification/ui/Gamification.tsx` | Privada | parcial | [gamification.md](gamification.md) |
+| `/login` | Login / convite | `src/pages/auth/ui/Login.tsx` | Pública (`PublicRoute`: logado vai para `/` ou para a rota de origem) | parcial (modo real sem cobertura e2e; convite só no `localStorage`) | [login.md](login.md) |
+| `/` | Dashboard (Início) | `src/pages/dashboard/ui/Dashboard.tsx` | Privada | ok | [dashboard.md](dashboard.md) |
+| `/transactions` | Extrato | `src/pages/transactions/ui/TransactionsList.tsx` | Privada | ok | [transactions.md](transactions.md) |
+| `/new-transaction` | Nova transação | `src/pages/transactions/ui/TransactionForm.tsx` | Privada; FAB, Quick Actions e botão do header ocultos se `canManageTransactions=false` (rota não bloqueada) | ok (leitura de cupom exige chave Gemini) | [new-transaction.md](new-transaction.md) |
+| `/edit-transaction/:id` | Editar / excluir transação | `TransactionForm.tsx` | Privada | ok | [new-transaction.md](new-transaction.md) |
+| `/import-invoice` | Importar fatura PDF | `src/pages/transactions/ui/InvoiceImport.tsx` | Privada | parcial (exige `VITE_GEMINI_API_KEY`; caminho de sucesso sem teste e2e) | [import-invoice.md](import-invoice.md) |
+| `/goals` | Metas | `src/pages/goals/ui/Goals.tsx` | Privada; criar, editar e excluir só `role=ADMIN` | ok | [goals.md](goals.md) |
+| `/gamification` | Conquistas | `src/pages/gamification/ui/Gamification.tsx` | Privada | ok (recompensa exige chave Gemini) | [gamification.md](gamification.md) |
 | `/new-account` | Nova conta | `src/pages/accounts/ui/AccountForm.tsx` | Privada | ok | [new-account.md](new-account.md) |
-| `/edit-account/:id` | Detalhe/edição de conta + extrato | `src/pages/accounts/ui/AccountForm.tsx` | Privada | parcial | [new-account.md](new-account.md) |
-| `/new-credit-card` | Novo cartão | `src/pages/credit-cards/ui/CreditCardForm.tsx` | Privada | parcial (nenhum link chega aqui) | [new-credit-card.md](new-credit-card.md) |
-| `/edit-credit-card/:id` | Detalhe/edição de cartão | `src/pages/credit-cards/ui/CreditCardForm.tsx` | Privada | parcial (nenhum link chega aqui) | [new-credit-card.md](new-credit-card.md) |
-| `/notifications` | Notificações | `src/pages/dashboard/ui/NotificationsView.tsx` | Privada | parcial (só dados mock no demo) | [notifications.md](notifications.md) |
-| `/members` | Membros da família | `src/pages/settings/ui/ManagementViews.tsx` (`MembersView`) | Privada; ações só `role=ADMIN` | parcial (sem persistência no modo real) | [members.md](members.md) |
-| `/accounts` | Minhas contas | `ManagementViews.tsx` (`AccountsListView`) | Privada | parcial (link "+ Nova Conta" quebrado) | [accounts.md](accounts.md) |
-| `/cards` | Cartões de crédito | `ManagementViews.tsx` (`CardsListView`) | Privada | quebrado (links para rotas inexistentes; fatura sempre 0) | [cards.md](cards.md) |
-| `/categories` | Categorias | `ManagementViews.tsx` (`CategoriesView`) | Privada | parcial (modal só edita nome) | [categories.md](categories.md) |
-| `/budgets` | Orçamentos mensais | `ManagementViews.tsx` (`BudgetsView`) | Privada | parcial (não persiste no modo real) | [budgets.md](budgets.md) |
-| `/reports` | Relatórios avançados | `ManagementViews.tsx` (`ReportsView`) | Privada; `canViewReports` **não** é verificado | parcial (seletor de ano sem 2026) | [reports.md](reports.md) |
-| `/settings` | Configurações | `ManagementViews.tsx` (`SettingsView`) | Privada | parcial (vários toggles sem efeito) | [settings.md](settings.md) |
-| `/add-account`, `/add-card`, `/edit-card/:id` | — (rotas **inexistentes**, mas linkadas) | — | — | quebrado (tela totalmente em branco: nenhuma rota casa, então `Routes` não renderiza nada, nem o layout) | [cards.md](cards.md), [accounts.md](accounts.md) |
+| `/edit-account/:id` | Detalhe, edição e extrato da conta | `AccountForm.tsx` | Privada | ok | [new-account.md](new-account.md) |
+| `/new-credit-card` | Novo cartão | `src/pages/credit-cards/ui/CreditCardForm.tsx` | Privada | ok | [new-credit-card.md](new-credit-card.md) |
+| `/edit-credit-card/:id` | Detalhe do cartão, fatura e pagamento | `CreditCardForm.tsx` | Privada | ok | [new-credit-card.md](new-credit-card.md) |
+| `/notifications` | Notificações | `src/pages/dashboard/ui/NotificationsView.tsx` | Privada | parcial (só dados mock no demo; nada gera notificações) | [notifications.md](notifications.md) |
+| `/members` | Membros | `src/pages/settings/ui/MembersView.tsx` | Privada; ações só `role=ADMIN` | parcial (sem persistência no modo real) | [members.md](members.md) |
+| `/accounts` | Contas | `src/pages/settings/ui/AccountsListView.tsx` | Privada | ok | [accounts.md](accounts.md) |
+| `/cards` | Cartões de crédito | `src/pages/settings/ui/CardsListView.tsx` | Privada | ok | [cards.md](cards.md) |
+| `/categories` | Categorias | `src/pages/settings/ui/CategoriesView.tsx` | Privada | ok | [categories.md](categories.md) |
+| `/budgets` | Orçamentos | `src/pages/settings/ui/BudgetsView.tsx` | Privada | ok | [budgets.md](budgets.md) |
+| `/reports` | Relatórios | `src/pages/settings/ui/ReportsView.tsx` | Privada; `canViewReports` **não** é verificado | ok | [reports.md](reports.md) |
+| `/settings` | Configurações | `src/pages/settings/ui/SettingsView.tsx` | Privada | parcial (lembretes só salvam preferências) | [settings.md](settings.md) |
+| `*` | Página não encontrada | `src/pages/not-found/ui/NotFound.tsx` | Dentro do layout privado (exige login) | ok | [not-found.md](not-found.md) |
 
-Não há rota curinga (`*`) nem página 404: URL desconhecida renderiza vazio (`src/app/App.tsx:45-75`).
+`src/pages/settings/ui/ManagementViews.tsx` é só um barrel que reexporta as 7 telas de gestão (`MembersView`, `AccountsListView`, `CardsListView`, `CategoriesView`, `BudgetsView`, `ReportsView`, `SettingsView`); `App.tsx` importa cada uma por `lazyWithRetry`.
 
-**Proteção de rota:** `ProtectedRoute` só verifica `user` (`src/app/App.tsx:27-33`). Não espera `isAuthLoading`: no modo real, ao recarregar uma rota interna, o usuário é redirecionado para `/login` antes de a sessão carregar e depois para `/`. Perde o deep link.
+As antigas rotas inexistentes `/add-account`, `/add-card` e `/edit-card/:id` não são mais linkadas; qualquer URL desconhecida cai na rota `*` ("Página não encontrada").
+
+**Proteção de rota:** `ProtectedRoute` espera `isAuthLoading` (mostra um spinner `role="status"`) e, sem usuário, redireciona para `/login` guardando a origem em `location.state.from`; `PublicRoute` devolve o usuário logado para essa origem (ou `/`). O deep link e o F5 em rota interna são preservados (`src/app/App.tsx:27-45`).
 
 ## Mapa de navegação
 
 ```
-/login ──(login ok)──> /
+/login ──(login ok)──> / (ou a rota de origem)
 
 Nav inferior (mobile, só em / /transactions /goals /gamification):
-  Início(/)  Extrato(/transactions)  [+ FAB](/new-transaction)  Sonhos(/goals)  Jogar(/gamification)
+  Início(/)  Extrato(/transactions)  [+ "Nova transação"](/new-transaction)  Metas(/goals)  Conquistas(/gamification)
 
-Sidebar (desktop fixa; mobile = drawer aberto pelo ☰ do header):
-  Principal:      Visão Geral(/)  Extrato Completo(/transactions)
-  Gerenciamento:  Membros(/members) Contas(/accounts) Cartões(/cards) Categorias(/categories)
-                  Sonhos(/goals) Orçamentos(/budgets)
-  Análise:        Relatórios(/reports) Financial Bonding(/gamification)
-  Sistema:        Configurações(/settings)  Indicar p/ amigo (share)  Sair (logout)
+Sidebar (desktop fixa; mobile = drawer aberto pelo avatar do header, role="dialog"):
+  Principal:  Início(/)  Extrato(/transactions)  Notificações(/notifications, com contador)
+  Gerenciar:  Contas(/accounts)  Cartões(/cards)  Categorias(/categories)  Membros(/members)
+  Análise:    Orçamentos(/budgets)  Metas(/goals)  Relatórios(/reports)  Conquistas(/gamification)
+  Sistema:    Importar fatura(/import-invoice)  Configurações(/settings)
+  Rodapé:     Convidar amigos (share)  ·  Sair da conta (com confirmação)
+  Topo:       cartão "Nível N · X pontos" -> /gamification
 
-Header (só nas 4 rotas-aba): ☰ | olho (ocultar saldo) | sino -> /notifications | ThemeToggle | avatar (desktop)
+Header (só nas 4 rotas-aba): avatar/menu (mobile) | título da aba (desktop) | olho (ocultar valores) | sino -> /notifications | ThemeToggle | "Nova transação" (desktop)
 ```
 
 | Destino | Como se chega |
 |---|---|
-| `/` | Nav inferior "Início"; sidebar "Visão Geral"; voltar de quase todas as telas (`navigate('/')`); após salvar transação/conta/cartão |
-| `/transactions` | Nav inferior "Extrato"; sidebar "Extrato Completo" |
-| `/new-transaction` | FAB "+" da nav inferior; Quick Actions do card de saldo: "Despesa" (`?type=EXPENSE`), "Receita" (`?type=INCOME`), "Scan" (`?scan=true`) |
-| `/edit-transaction/:id` | Clique em item de `/transactions` |
-| `/import-invoice` | Quick Action "Fatura PDF"; Configurações > Integrações > "Importar Fatura PDF" |
-| `/goals` | Nav inferior "Sonhos"; sidebar "Sonhos & Objetivos" |
-| `/gamification` | Nav inferior "Jogar"; sidebar "Financial Bonding"; widget Gamificação do dashboard (oculto por padrão) |
-| `/new-account` | **Nenhum link aponta para cá** (o "+ Nova Conta" de `/accounts` aponta para `/add-account`, inexistente). Só digitando a URL |
-| `/edit-account/:id` | Item do widget Contas no dashboard; item de `/accounts` |
-| `/new-credit-card` | **Nenhum link** (widget e `/cards` apontam para `/add-card`, inexistente) |
-| `/edit-credit-card/:id` | **Nenhum link** (widget e `/cards` apontam para `/edit-card/:id`, inexistente) |
-| `/notifications` | Sino do header |
-| `/members` `/accounts` `/cards` `/categories` `/budgets` `/reports` `/settings` | Somente pela sidebar/drawer. `/accounts` também por "Ver Todas" no widget Contas; `/budgets` por "Gerenciar" no widget Orçamentos |
+| `/` | Nav inferior "Início"; sidebar "Início"; após salvar transação; voltar de `/notifications` |
+| `/transactions` | Nav inferior "Extrato"; sidebar "Extrato"; após importar fatura; "Ir para o extrato" quando a transação editada não existe |
+| `/new-transaction` | FAB "Nova transação" (mobile); botão "Nova transação" do header (desktop); Quick Actions do dashboard: "Despesa" (`?type=EXPENSE`), "Receita" (`?type=INCOME`), "Escanear" (`?scan=true`); botões "Depositar" (`?type=INCOME&accountId=`) e "Transferir" (`?type=TRANSFER&accountId=`) do detalhe da conta; estados vazios do extrato e do cartão |
+| `/edit-transaction/:id` | Clique numa linha de `/transactions` |
+| `/import-invoice` | Quick Action "Fatura"; sidebar "Importar fatura"; botão de upload em `/cards`; Configurações > Integrações > "Importar Fatura PDF" |
+| `/goals` | Nav inferior "Metas"; sidebar "Metas" |
+| `/gamification` | Nav inferior "Conquistas"; sidebar "Conquistas"; cartão de nível da sidebar; widget "Nível e conquistas" do dashboard |
+| `/new-account` | "Nova conta" em `/accounts`; "Adicionar conta" do widget Contas vazio; "Criar conta" do formulário de transação sem contas |
+| `/edit-account/:id` | Item do widget Contas do dashboard; item de `/accounts` |
+| `/new-credit-card` | "+ Novo cartão" e "Adicionar cartão" do widget Cartões; "Novo cartão" e "Cadastrar primeiro cartão" em `/cards`; "Cadastrar cartão" em `/import-invoice` |
+| `/edit-credit-card/:id` | Cartão do widget Cartões (`aria-label` "Editar cartão X"); item de `/cards` |
+| `/notifications` | Sino do header; item da sidebar |
+| `/members` `/categories` `/reports` `/settings` | Somente pela sidebar/drawer |
+| `/accounts` | Sidebar; "Ver todas" do widget Contas |
+| `/cards` | Sidebar; voltar/salvar do formulário de cartão |
+| `/budgets` | Sidebar; "Definir" / "Ajustar" do widget Orçamentos |
 
-Observação: as telas de gerenciamento não têm header nem nav inferior. No mobile, a única saída é o botão voltar de cada tela.
+Observação: as telas de gestão, formulários e `/notifications` não têm header global nem nav inferior; cada uma traz seu botão "Voltar" (`PageHeader` ou `IconButton`). Em desktop a sidebar fixa está sempre visível.
 
 ## Glossário
 
 | Conceito | Definição no código |
 |---|---|
-| **Conta** (`Account`) | Carteira de saldo: `CHECKING` (corrente), `SAVINGS` (poupança), `INVESTMENT` (investimentos), `CASH` (dinheiro). Campo `balance` é o saldo armazenado e é alterado só por `addTransaction` quando status = `COMPLETED` e não é cartão (`AppProvider.tsx:509-511`). Só `CHECKING` e `CASH` contam como "saldo líquido" no dashboard (`useFinancialStats.ts:12-14`). |
-| **Cartão** (`CreditCard`) | Tem `limit`, `closingDay`, `dueDay`, `color` (gradiente Tailwind) e `linkedAccountId` (conta que paga a fatura). `currentInvoice` é campo legado sempre 0. |
-| **Fatura** | Não é entidade. (1) *Fatura aberta* = soma das despesas do cartão com data após o último fechamento (`getCardStats`, `AppProvider.tsx:334-353`). (2) *Fatura fechada* = transação `EXPENSE`/`PENDING` com descrição `"Fatura <nome do cartão>"`, criada automaticamente na data de vencimento quando o fechamento passa (`AppProvider.tsx:253-330`). Pagar fatura cria uma despesa "Pagamento Fatura" e marca como concluída uma fatura pendente de mesmo valor. |
-| **Transação** (`Transaction`) | `type`: `EXPENSE`, `INCOME`, `TRANSFER`. `status`: `COMPLETED` (efetivada/"Conciliado") ou `PENDING` (pendente/"Agendado"). Compra no cartão tem `creditCardId` e `accountId` = conta vinculada ao cartão. |
-| **Transação provisionada / pendente** | Transação com `status: 'PENDING'`. O botão "Saldo Projetado / Saldo Atual" do dashboard (`showProvisioned`) liga/desliga a inclusão das pendentes nos totais e no saldo final. |
-| **Orçamento** | Não é entidade: é o campo `budgetLimit` de uma `Category` de despesa. Gasto do mês por categoria comparado ao limite (`useFinancialStats.ts:111-142`). A UI do dashboard chama isso de "Metas do Mês". |
-| **Meta / Sonho** (`Goal`) | Objetivo com `targetAmount`, `currentAmount`, `monthlyContribution`, `deadline`, `icon`. Aporte ("Investir") soma em `currentAmount` e cria uma transação `TRANSFER`. |
-| **Gamificação** | `gamification.totalPoints` (+10 por qualquer `addTransaction`), `level` (fixo em 1, nunca recalculado), `currentStreak` (fixo em 0), `achievements` (3 conquistas fixas, nunca desbloqueadas), `suggestedReward` (texto do Gemini). O header mostra outro "Nível", calculado de `user.points` (sempre 0). |
-| **Membros e permissões** | `User.role`: `ADMIN` ou `MEMBER`; `User.permissions`: `canManageTransactions` (só esconde o FAB) e `canViewReports` (não usado). `status: PENDING` com `inviteToken` (expira em 5 min) e `accessCode` de 6 dígitos para convites. Membros só existem no estado local (não há tabela no Supabase). |
-| **Modo demo** | `VITE_IS_DEMO_MODE=true`: tudo em `localStorage`; estado inicial `INITIAL_STATE` já traz `MOCK_USER` logado, 1 conta "Carteira", 3 notificações mock e o parceiro "Sam". `VITE_SKIP_LOGIN=true` força `MOCK_USER` logado a cada carga. |
+| **Conta** (`Account`) | Carteira de saldo: `CHECKING` (corrente), `SAVINGS` (poupança), `INVESTMENT` (investimento), `CASH` (dinheiro). O `balance` é alterado só por lançamentos `COMPLETED` (`balanceEffects`, `finance.ts`). Só `CHECKING` e `CASH` são contas **líquidas** (`isLiquidAccount`, `monthStats.ts`). |
+| **Cartão** (`CreditCard`) | Tem `limit`, `closingDay`, `dueDay`, `color` (gradiente) e `linkedAccountId` (conta que paga a fatura; o formulário só lista corrente e poupança). `currentInvoice` agora é **derivado** (fatura aberta) no provider. |
+| **Fatura aberta** | Soma das compras do cartão no ciclo atual, com limite superior de data (`openInvoiceAmount`, `getCardStats`). |
+| **Fatura fechada** | Lançamento memo `EXPENSE`/`PENDING` com `categoryId 'bill'` e `invoiceCardId`, descrição "Fatura <cartão>", gerado automaticamente no vencimento quando o ciclo fecha (`computeInvoiceBills`). **Não mexe no saldo e não entra em receita/despesa.** |
+| **Pagamento de fatura** | Lançamento `EXPENSE`/`COMPLETED` com `categoryId 'pay'`, `invoiceCardId` e `settledBills` (log do que baixou). Baixa só faturas do mesmo cartão, da mais antiga para a mais nova; pagamento parcial reduz o valor da fatura e a mantém `PENDING`. Excluir o pagamento (ou voltá-lo a "pendente") **estorna**: reabre as faturas baixadas. |
+| **Compra no cartão** | Transação com `creditCardId`: sempre `COMPLETED`, **nunca altera saldo**; o dinheiro sai no pagamento da fatura. Conta como despesa no dia da compra. |
+| **Transação** (`Transaction`) | `type`: `EXPENSE`, `INCOME`, `TRANSFER`. `status`: `COMPLETED` ("Conciliado") ou `PENDING` ("Pendente"/"Agendado"). `TRANSFER` tem `toAccountId`: debita a origem e credita o destino. |
+| **Série** | Parcelado (`INSTALLMENT`, valor informado = **total**, 2 a 60 parcelas, "X (i/N)") ou fixo (`RECURRING`, mesmo valor; horizonte de 30 dias, 26 semanas, 12 meses ou 3 anos). Todas as ocorrências compartilham `parentTransactionId`; só a 1ª nasce efetivada, as seguintes `PENDING`. |
+| **Previsto × Realizado** | Botão do saldo do dashboard (`showProvisioned`): "Previsto" inclui lançamentos pendentes até o fim do mês; "Realizado" só os efetivados. |
+| **Orçamento** | Não é entidade: é o `budgetLimit` de uma `Category` de despesa. Gasto do mês por categoria comparado ao limite (`useFinancialStats.budgetsData`). |
+| **Meta** (`Goal`) | `targetAmount`, `currentAmount`, `monthlyContribution`, `deadline`, `icon`. O `currentAmount` só muda por aporte. Aporte cria `TRANSFER` (`categoryId 'inv'`, com `goalId`) da conta de origem para a de destino. |
+| **Ajuste de saldo** | Lançamento `categoryId 'adj'` criado ao editar o saldo de uma conta (diferença). Ver decisões abaixo. |
+| **Gamificação** | `totalPoints` (+10 por operação de lançamento, exceto ajuste de saldo), `level` (1000 pontos por nível), `currentStreak` (dias seguidos com lançamento) e conquistas são **derivados** dos dados (`deriveGamification`); o header, a sidebar, o dashboard e `/gamification` leem o mesmo nível. Conquistas: "Primeiro Passo" (há despesa), "Economista Jr" (economiza 10% da renda do mês), "Mestre do Orçamento" (sequência de 30 dias). |
+| **Membros e permissões** | `User.role`: `ADMIN` ou `MEMBER`; `permissions`: `canManageTransactions` (esconde FAB, Quick Actions e botão do header) e `canViewReports` (não verificado em lugar nenhum). `status: PENDING` com `inviteToken` (expira em 5 min) e `accessCode` de 6 dígitos. Membros só existem no estado local. Não há UI para editar permissões. |
+| **Modo demo** | `VITE_IS_DEMO_MODE=true`: tudo em `localStorage`; estado inicial `INITIAL_STATE` com `MOCK_USER`, 1 conta "Carteira" (dinheiro, R$ 0), 3 notificações mock e o parceiro "Sam". `VITE_SKIP_LOGIN=true` força `MOCK_USER` logado a cada carga. |
 
-## Riscos transversais já conhecidos
+### Decisões registradas
 
-- **Segurança — segredos no bundle:** `.env.example` define `VITE_BELVO_SECRET_ID`, `VITE_BELVO_SECRET_PASSWORD`, `VITE_STRIPE_SECRET_KEY`, `VITE_UPSTASH_REST_TOKEN`, `VITE_ONESIGNAL_API_KEY`, `VITE_OPENAI_API_KEY` e `VITE_GEMINI_API_KEY`. Todo `VITE_*` é embutido no JavaScript do cliente; `src/shared/config/env.ts:9-13` os referencia. A chave REST do OneSignal (`notificationService.ts:129`) e a da OpenAI (`openAIService.ts:22`) seriam enviadas pelo navegador. Severidade **alta** se preenchidas em produção.
-- ~~**Tailwind v4 ignora `tailwind.config.js`**~~ **Corrigido no PR #1:** `tailwind.config.js` foi removido e `src/index.css` define os tokens `primary-*`, `success-*`, `danger-*` etc. em `@theme`.
-- ~~**Dark mode segue o SO**~~ **Corrigido no PR #1:** `src/index.css:4` declara `@custom-variant dark (&:where(.dark, .dark *))`, então `dark:` segue a classe `.dark`. **Continua aberto:** os dois estados de tema concorrentes (`ThemeToggle`/`useTheme` × `settings.theme`), ver B17.
-- ~~**Contraste no escuro (`dark:text-slate-800`)**~~ **Corrigido no PR #1:** não há mais ocorrências em `src/`.
-- **Fuso horário (a confirmar em UTC-3):** datas de formulário viram `new Date('AAAA-MM-DD').toISOString()` (meia-noite UTC). Exibidas com `toLocaleDateString()` em UTC-3, aparecem um dia antes; lançamentos do dia 1 caem no mês anterior nos filtros mensais.
-- **Modo real grava com usuário errado:** `databaseService.createAccount/createCard/createGoal/createCategory` usam `user_id = MOCK_USER.id` (`'u1'`) (`databaseService.ts:133,161,188,210`), mas `fetchAllData` filtra pelo id real do auth (`:69-78`). Contas, cartões, metas e categorias criados somem ao recarregar (ou são rejeitados por RLS — a confirmar).
+- **Ajuste de saldo (`categoryId 'adj'`)**: corrige o saldo e **conta no fluxo do mês** (receita/despesa do dashboard, relatórios e extrato, via `countsAsFlow`), mas **não dá pontos** (`addTransaction` passa 0 pontos) e **não entra** em sequência, conquistas nem "Economia" de Conquistas (`isAdjustment` é excluído de `currentStreak`, `deriveGamification` e do cálculo de economia). Teste: `accounts.spec.ts` "ajuste de saldo (editar) nao gera pontos de gamificacao".
+- **Dois totais de patrimônio**: "**Patrimônio total em contas**" (`/accounts`) soma **todas** as contas (inclui poupança e investimentos; cartões não entram). "**Disponível hoje**" (card de saldo do dashboard, só em "Previsto" e no mês corrente) soma só as contas **líquidas** (corrente e dinheiro; hint "Não inclui poupança nem investimentos"). Os valores diferem de propósito (corrigido no PR #10 apenas no rótulo, ex. BUG-27).
+- **Fatura e pagamento são memo/liquidação**: não entram em receita/despesa, gráfico nem orçamento (`isInvoiceSettlement`); a despesa aparece na compra. Transferência nunca é despesa.
+- **Tema**: fonte única `settings.theme` (`light` | `dark` | `system`; padrão `light`); `ThemeToggle` alterna claro/escuro e grava explicitamente.
+
+## Riscos e pendências
+
+| # | Risco / pendência | Detalhe | Ação sugerida |
+|---|---|---|---|
+| R1 | **`VITE_GEMINI_API_KEY` exposta no bundle** | Todo `VITE_*` é embutido no JavaScript do navegador. `geminiService.ts` usa a chave direto no cliente (scan de cupom, importação de fatura PDF, recompensa de gamificação). Risco: uso da cota por terceiros. Sem a chave, as três funções mostram erro claro e não quebram. | Mover as chamadas ao Gemini para uma Edge Function e remover a variável do cliente. Até lá, usar chave restrita por domínio e cota. |
+| R2 | **Migração SQL do Supabase pendente (NÃO aplicada)** | As colunas `transactions.to_account_id`, `transactions.parent_transaction_id`, `transactions.invoice_card_id` e `transactions.settled_bills` não são gravadas (`databaseService.createTransaction/updateTransaction`). No modo real, ao recarregar: transferência perde o destino, séries perdem o agrupamento (excluir "toda a série" deixa de funcionar), faturas/pagamentos perdem o vínculo com o cartão (o cartão da fatura é inferido pela descrição exata "Fatura <nome>") e pagamentos perdem o log para estorno. Detalhe em `docs/ui-standardization/CONTRATO-2L.md` §7. | Requer OK explícito do usuário para aplicar a migração e incluir as colunas nos inserts. |
+| R3 | **Modo real: convites só no `localStorage`** | `familyMembers` no modo real é só `[usuário]`; membros, convites, notificações e dados de gamificação não existem no Supabase. Um convite só é válido no navegador do administrador. | Criar tabelas/Edge Function de convite antes de oferecer o recurso no modo real. |
+| R4 | **Sem exclusão de cartão** | Não há `deleteCreditCard` no provider nem botão na UI; só criar e editar. | Implementar (definir o destino das compras e faturas do cartão). |
+| R5 | **`lazyWithRetry` pode entrar em loop de reload** | A guarda contra loop usa `sessionStorage['chunk_reload_once']`. Se `sessionStorage` lançar exceção (leitura devolve `false`, gravação é engolida) **e** o chunk falhar sempre, a página recarrega indefinidamente. Arquivo: `src/app/lazyWithRetry.ts`. | Usar fallback persistente ou não recarregar quando a flag não pôde ser gravada. |
+| R6 | Backlog 2A (baixo) | `useDialog`: Shift+Tab escapa do dialog quando o foco está no próprio container (`active === container`); `IconSelect` (componente sem uso hoje) tem `aria-label` em inglês (nome do ícone); o foco inicial do dialog (1º focável) pode sobrescrever o `autoFocus` de campos em modais de formulário (a confirmar em execução); `DateNavigator` usa `setMonth` e pula o mês quando a data é dia 29 a 31 (`src/shared/ui/DateNavigator.tsx:21`). | Corrigir em PR de a11y. |
+| R7 | Backlog 2B (baixo) | Importação de fatura: "Já lançado" compara a descrição exata (parcela do PDF "LOJA 01/03" × app "LOJA (1/3)" duplica); sem categoria de despesa, todos os itens ficam inválidos; arquivo e cartão não são travados durante a leitura; mensagem vazia do extrato com período De/Até ainda diz "Navegue pelos meses". Detalhes em [import-invoice.md](import-invoice.md) e [transactions.md](transactions.md). | — |
+| R8 | Backlog 2D (baixo) | Categorias `is_default` vindas do banco mostram o botão excluir (o banco recusa e a UI mostra mensagem de erro); `deleteError` persiste ao trocar de aba em `/categories`; modal "Organizar dashboard" de Configurações só reordena (mostrar/ocultar só em Início) e nomeia o gráfico com `t('sidebar.extract')` ("Extrato Completo"). | — |
+| R9 | Backlog 2L (baixo, latente) | Pagamentos antigos sem `settledBills` não reabrem faturas; editar o valor de um pagamento já `COMPLETED` não rebaixa/reabre faturas (`updateTransaction` só trata a troca de status). | — |
+| R10 | Permissões | `canViewReports` nunca é verificado; `canManageTransactions` só esconde os atalhos (a rota `/new-transaction` continua acessível); sem UI para editar permissões. | Definir regra de produto. |
+| R11 | Backlog e2e (baixo) | Cabeçalho de `e2e/BUGS.md` desatualizado ("PRs #1 a #8"); 1ª execução do demo (`INITIAL_STATE`) sem cobertura; regex aceita o rótulo antigo "Saldo total em contas"; `management.spec.ts:156` usa `new Date()` do Node (fuso); sem workflow de CI rodando `test:e2e:build`. | — |
+| R12 | Erros do modo real só vão ao `console` | `databaseService` registra falhas com `console.error` e o estado local segue como se tivesse gravado (exceto `deleteCategory`, que reverte). | A confirmar o impacto com RLS real. |
+| R13 | Cobertura de i18n baixa | Só `SettingsView` e o título/filtros do extrato usam `t()`; o resto está em português fixo. A moeda é sempre BRL; o `Intl` usa o idioma escolhido em `useMoney`, mas datas e vários textos seguem `pt-BR`. | — |
 
 ## Backlog de bugs
 
-IDs estáveis (`B1`…`B36`), usados nos relatórios e nos PRs. As linhas referem-se a `origin/main` após o merge do PR #1 (`41b0d1c`). Status: **aberto**, **corrigido em #1**, **em correção**.
+IDs estáveis (`B1`…`B36`) do relatório original. Status reflete `c28c08f` (main). "Teste e2e" cita o spec de regressão em `e2e/`; "sem e2e" = só verificação manual/unitária. Itens **novos** abaixo da tabela.
 
-| ID | Sev. | Tela | Arquivo | Descrição | Status |
+| ID | Sev. | Tela | Descrição original | Status | Teste e2e |
 |---|---|---|---|---|---|
-| B1 | alta | `/goals` | `src/pages/goals/ui/Goals.tsx:3,140` | `EmptyState` usado sem import; tela quebrava sem metas | corrigido em #1 |
-| B2 | alta | `/`, `/cards` | `src/widgets/DashboardWidgets.tsx:48,59`; `src/pages/settings/ui/ManagementViews.tsx:302,305` | Links para `/add-card` e `/edit-card/:id`, rotas inexistentes | aberto |
-| B3 | alta | `/accounts` | `ManagementViews.tsx:275` | "+ Nova Conta" aponta para `/add-account` (rota real `/new-account`) | aberto |
-| B4 | alta | `/new-transaction` | `src/app/providers/AppProvider.tsx:504-530` | `addTransaction` ignora `options.recurrence`; parcelado e fixo não geram lançamentos | aberto |
-| B5 | alta | `/new-transaction` | `AppProvider.tsx:537`; `TransactionForm.tsx:250` | Transferência sem campo de destino; destino nunca creditado | aberto |
-| B6 | alta | global (modo real) | `src/shared/api/databaseService.ts:133,161,188,210` | Criações com `user_id='u1'`, leitura pelo id real; dados somem | aberto |
-| B7 | alta | `/new-transaction`, `/import-invoice`, `/gamification` | `src/shared/api/geminiService.ts:4` | Lê `VITE_API_KEY`, `.env.example` define `VITE_GEMINI_API_KEY` | aberto |
-| B8 | alta | global (segurança) | `.env.example`; `src/shared/config/env.ts:9-13`; `notificationService.ts:129`; `openAIService.ts:22` | Segredos `VITE_*` (Belvo, Stripe, Upstash, OneSignal, OpenAI) no bundle | aberto |
-| B9 | alta | `/import-invoice` | `src/pages/transactions/ui/InvoiceImport.tsx:23,37,40` | PDF ignorado (texto mock), data de hoje, conta `'a1'` fixa, sem cartão | aberto |
-| B10 | alta | `/`, `/reports` | `src/shared/hooks/useFinancialStats.ts:32-46`; `AppProvider.tsx:253-330,602-621` | Cartão contado 2–3× (compra + fatura + pagamento); `TRANSFER` vira despesa | aberto |
-| B11 | alta | global (demo) | `AppProvider.tsx:411-414` | Logout no demo grava `EMPTY_STATE` e apaga os dados | aberto |
-| B12 | média | `/edit-transaction/:id` | `AppProvider.tsx:532-535` | Editar não recalcula saldo; não existe excluir transação | aberto |
-| B13 | média | `/edit-credit-card/:id` | `AppProvider.tsx:615` | Pagamento baixa pendente "Fatura" de mesmo valor (pode ser outro cartão); parcial não baixa | aberto |
-| B14 | média | `/`, `/edit-credit-card/:id` | `AppProvider.tsx:340-345` | Fatura aberta sem limite superior de data | aberto |
-| B15 | média | `/cards` | `ManagementViews.tsx:312` | "Fatura Atual" usa `currentInvoice` (sempre 0) | aberto |
-| B16 | média | header, `/settings` | `src/app/layouts/BaseLayout.tsx:56`; `ManagementViews.tsx:678` | `isBalanceHidden` não mascara nenhum valor | aberto |
-| B17 | média | header, `/settings` | `src/shared/ui/ThemeToggle.tsx`; `src/shared/hooks/useTheme.ts`; `AppProvider.tsx:221-243` | (a) `dark:` seguia o SO: **corrigido em #1** (`src/index.css:4`). (b) Dois estados de tema concorrentes: **aberto** | aberto (parte a corrigida em #1) |
-| B18 | média | global | `tailwind.config.js` (removido); `src/index.css` `@theme` | Tokens `primary-*`/`danger-*` não geravam CSS | corrigido em #1 |
-| B19 | média | `/reports` | `ManagementViews.tsx:507` | Anos fixos 2023–2025; padrão é 2026 | aberto |
-| B20 | média | `/categories`, `/budgets` | `ManagementViews.tsx:375-380`; `AppProvider.tsx:576` | Modal só com nome (toda nova vira despesa); `updateCategory` não persiste | aberto |
-| B21 | média | `/edit-credit-card/:id` | `src/pages/credit-cards/ui/CreditCardForm.tsx:379` | Barra `fixed left-0 z-50` cobre a sidebar desktop | aberto |
-| B22 | média | `/login`, `/members` | `src/pages/auth/ui/Login.tsx:53-75,223` | Convite só no `localStorage` do admin; "Link inválido" inalcançável | aberto |
-| B23 | média | `/login` | `Login.tsx:354-391` | UI imita a página de login do Google | aberto |
-| B24 | média | `/new-transaction` | `TransactionForm.tsx:61,84` | Formulário de edição resetado quando `transactions` muda; click de arquivo sem gesto | aberto |
-| B25 | média | formulários com data | `TransactionForm.tsx:120` e análogos | `new Date('AAAA-MM-DD')` = meia-noite UTC; dia anterior em UTC-3 (a confirmar) | aberto |
-| B26 | média | rotas privadas | `src/app/App.tsx:27-33` | `ProtectedRoute` ignora `isAuthLoading`; perde deep link | aberto |
-| B27 | média | `/goals` | `Goals.tsx:212` | "Dica da IA" é texto fixo e falso | aberto |
-| B28 | média | `/goals` | `AppProvider.tsx:588-598` | Aporte em meta não credita a conta destino | aberto |
-| B29 | baixa | `/edit-account/:id` | `src/pages/accounts/ui/AccountForm.tsx:307-312` | Botões Depositar/Transferir sem ação | aberto |
-| B30 | baixa | `/settings` | `ManagementViews.tsx:895` | Open Finance "Adicionar" sem `onClick`; Belvo/OneSignal/OpenAI não usados | aberto |
-| B31 | baixa | `/` | `src/shared/config/constants.ts:74` | Layout padrão sem `GAMIFICATION` e sem como adicionar | aberto |
-| B32 | baixa | `/gamification`, header | `Gamification.tsx:54`; `BaseLayout.tsx:69` | Nível, sequência e conquistas nunca atualizam; header calcula outro nível | aberto |
-| B33 | baixa | `/` | `src/shared/hooks/useFinancialStats.ts:49,79`; `Dashboard.tsx:89` | Nome `totArthurpense` (erro de digitação), renomeado para `totalExpense` | corrigido em #1 |
-| B34 | baixa | várias | `src/**/*.tsx` | ~23× `dark:text-slate-800` (texto ilegível no escuro) | corrigido em #1 |
-| B35 | baixa | `/settings` | `ManagementViews.tsx:802,925` | Dias da semana por inicial ambígua; versão v1.2.0 × 1.1.8 | aberto |
-| B36 | baixa | global | `src/lib/i18n.ts`; `src/shared/lib/i18n.ts:40` | Cópia morta do i18n; "Financial Bonding" sem tradução | aberto |
+| B1 | alta | `/goals` | `EmptyState` sem import; tela quebrava sem metas | corrigido no PR #1 | `goals.spec.ts` (estado vazio; criar a primeira meta) |
+| B2 | alta | `/`, `/cards` | Links para `/add-card` e `/edit-card/:id` (rotas inexistentes) | corrigido nos PRs #5 (widget) e #6 (`/cards`) | `credit-cards.spec.ts` |
+| B3 | alta | `/accounts` | "+ Nova Conta" apontava para `/add-account` | corrigido no PR #6 | `accounts.spec.ts` |
+| B4 | alta | `/new-transaction` | Parcelado e fixo não geravam lançamentos | corrigido nos PRs #3 (lógica) e #7 (UI) | `transaction-form.spec.ts` (parcelado, fixo) |
+| B5 | alta | `/new-transaction` | Transferência sem destino | corrigido nos PRs #3 e #7 | `transaction-form.spec.ts` (transferência) |
+| B6 | alta | global (modo real) | Criações com `user_id='u1'` | corrigido no PR #3 | sem e2e (modo real) |
+| B7 | alta | Gemini | Lia `VITE_API_KEY`; o `.env.example` define `VITE_GEMINI_API_KEY` | corrigido no PR #3 (lê `VITE_GEMINI_API_KEY`) | sem e2e (sem chave: erro claro em `invoice-import.spec.ts`, `gamification.spec.ts`) |
+| B8 | alta | global (segurança) | Segredos `VITE_*` no bundle | **aberto (parcial)**: Belvo, Stripe, Upstash, OneSignal e OpenAI removidos do cliente no PR #3; `VITE_GEMINI_API_KEY` continua exposta (R1) | sem e2e |
+| B9 | alta | `/import-invoice` | PDF ignorado, conta `'a1'` fixa, sem cartão | corrigido no PR #7 (lê o PDF por IA, exige cartão, revisão antes de gravar) | `invoice-import.spec.ts` (sem chave); caminho de sucesso só manual |
+| B10 | alta | `/`, `/reports` | Cartão contado 2 a 3 vezes; `TRANSFER` virava despesa | corrigido no PR #3 | `transaction-form.spec.ts`, `credit-cards.spec.ts` |
+| B11 | alta | global (demo) | Logout no demo apagava os dados | corrigido no PR #3 | `auth.spec.ts` "sair da conta nao apaga os dados" |
+| B12 | média | `/edit-transaction/:id` | Editar não recalculava saldo; sem excluir transação | corrigido nos PRs #3 e #7 | `transaction-form.spec.ts` (editar, excluir) |
+| B13 | média | `/edit-credit-card/:id` | Pagamento baixava fatura de outro cartão; parcial não baixava | corrigido no PR #3 (`settleInvoices` por cartão, parcial reduz) | sem e2e (unitário) |
+| B14 | média | `/`, cartão | Fatura aberta sem limite superior de data | corrigido no PR #3 (`openInvoiceAmount`) | sem e2e (unitário) |
+| B15 | média | `/cards` | "Fatura Atual" usava `currentInvoice` (sempre 0) | corrigido nos PRs #3 (derivado) e #6 | `credit-cards.spec.ts` "compra no cartao entra na fatura atual" |
+| B16 | média | header, `/settings` | `isBalanceHidden` não mascarava valores | corrigido nos PRs #3 (`useMoney`) e #5 a #8 (uso nas telas) | `dashboard.spec.ts`, `accounts.spec.ts`, `management.spec.ts` |
+| B17 | média | header, `/settings` | (a) `dark:` seguia o SO; (b) dois estados de tema | corrigido: (a) no PR #1, (b) no PR #3 (`settings.theme`) | `dashboard.spec.ts`, `management.spec.ts` |
+| B18 | média | global | Tokens `primary-*`/`danger-*` sem CSS | corrigido no PR #1 | sem e2e |
+| B19 | média | `/reports` | Anos fixos 2023–2025 | corrigido no PR #6 (anos dos lançamentos + atual + anterior) | `management.spec.ts` "seletor de ano" |
+| B20 | média | `/categories`, `/budgets` | Modal só com nome; edição não persistia | corrigido nos PRs #3 (persiste) e #6 (modal com tipo, ícone, cor; excluir) | `management.spec.ts` |
+| B21 | média | `/edit-credit-card/:id` | Barra fixa cobria a sidebar desktop | corrigido no PR #8 | `credit-cards.spec.ts` (desktop) |
+| B22 | média | `/login`, `/members` | Convite só no `localStorage`; "Link inválido" inalcançável | **parcial**: "Link inválido" corrigido no PR #6 (`auth.spec.ts`); convite continua só no `localStorage` do navegador do admin (R3) | `auth.spec.ts` |
+| B23 | média | `/login` | UI imitava a página de login do Google | corrigido no PR #6 (sem imitação; "Continuar com Google" desabilitado no demo) | sem e2e |
+| B24 | média | `/edit-transaction/:id` | Formulário resetado ao mudar `transactions`; clique de arquivo sem gesto | corrigido no PR #7 (preenche uma vez por id; leitura de cupom só por gesto) | `transaction-form.spec.ts` (editar) |
+| B25 | média | formulários com data | `new Date('AAAA-MM-DD')` = meia-noite UTC; dia anterior em UTC-3 | corrigido no PR #3 (`@shared/lib/date`) | `transaction-form.spec.ts` (data padrão e dia X); fuso fixo `America/Sao_Paulo` |
+| B26 | média | rotas privadas | `ProtectedRoute` ignorava `isAuthLoading` | corrigido no PR #3 | `navigation.spec.ts`, `auth.spec.ts` |
+| B27 | média | `/goals` | "Dica da IA" era texto fixo e falso | corrigido no PR #8 (removida) | sem e2e |
+| B28 | média | `/goals` | Aporte não creditava a conta destino | corrigido nos PRs #3 e #8 | `goals.spec.ts` (aporte) |
+| B29 | baixa | `/edit-account/:id` | Depositar/Transferir sem ação | corrigido no PR #8 | `accounts.spec.ts` |
+| B30 | baixa | `/settings` | Open Finance "Adicionar" sem `onClick`; serviços não usados | corrigido: serviços removidos (PR #3); item vira selo "Em breve" (PR #6) | sem e2e |
+| B31 | baixa | `/` | Layout padrão sem `GAMIFICATION` e sem como adicioná-lo | corrigido nos PRs #3 (padrão) e #5 (mostrar/ocultar em Início) | `dashboard.spec.ts` ("Organizar inicio") |
+| B32 | baixa | `/gamification`, header | Nível, sequência e conquistas nunca atualizavam | corrigido nos PRs #3 e #8 (derivados) | `gamification.spec.ts` |
+| B33 | baixa | `/` | Typo `totArthurpense` | corrigido no PR #1 | sem e2e |
+| B34 | baixa | várias | ~23× `dark:text-slate-800` | corrigido no PR #1 | sem e2e |
+| B35 | baixa | `/settings` | Dias da semana ambíguos; versão divergente | corrigido no PR #6 (abreviações com `aria-label`; versão lida de `package.json`) | sem e2e |
+| B36 | baixa | global | Cópia morta do i18n; "Financial Bonding" sem tradução | corrigido (cópia morta removida no PR #3; a chave `gamification` está traduzida) | sem e2e |
+
+Itens **novos** (não estavam no backlog original):
+
+| ID | Sev. | Tela | Descrição | Status |
+|---|---|---|---|---|
+| BUG-03 | baixa | qualquer rota inexistente | Página totalmente em branco (sem rota `*`) | corrigido no PR #10 (`NotFound`); `navigation.spec.ts` |
+| BUG-25 | média (só dev) | demo, dev server | Estado voltava ao inicial no F5 (StrictMode) | corrigido no PR #10 (`hydratedRef` na persistência); testes de persistência rodam no dev server |
+| BUG-27 | baixa | `/` × `/accounts` | Dois totais diferentes sem explicação | corrigido no PR #10 só no rótulo ("Patrimônio total em contas" × "Disponível hoje"); ver Decisões |
+| N1 | baixa | global | Ajuste de saldo dava pontos de gamificação | corrigido (0 pontos, fora de sequência e conquistas); `accounts.spec.ts` |
+| N2 | baixa | `/edit-account/:id` | Excluir conta com cartão vinculado | corrigido (bloqueado com mensagem); `accounts.spec.ts` |
+| N3 | média | `lazyWithRetry` | Possível loop de reload se `sessionStorage` lançar exceção e o chunk falhar sempre | **aberto** (R5) |
+| N4 | baixa | `Modal`/`Sidebar` (`useDialog`) | Shift+Tab escapa do dialog com foco no container | **aberto** (R6) |
+| N5 | baixa | `DateNavigator` | `setMonth` pula mês em dias 29 a 31 | **aberto** (R6) |
+| N6 | baixa | `/import-invoice` | Detecção "Já lançado" por descrição exata; sem categoria de despesa tudo fica inválido; arquivo e cartão destravados durante a leitura | **aberto** (R7) |
+| N7 | baixa | `/transactions` | Mensagem vazia com período De/Até ainda diz "Navegue pelos meses" | **aberto** (R7) |
+| N8 | baixa | `/categories` | Categorias `is_default` do banco mostram excluir (banco recusa); `deleteError` persiste ao trocar de aba | **aberto** (R8) |
+| N9 | baixa | `/settings` | Modal "Organizar dashboard" só reordena; nomeia o gráfico como "Extrato Completo" | **aberto** (R8) |
+| N10 | baixa | `/edit-transaction/:id` | Editar valor de pagamento de fatura já efetivado não rebaixa; pagamentos antigos sem `settledBills` não reabrem | **aberto** (R9) |
+| N11 | média | global | Sem exclusão de cartão | **aberto** (R4) |
+
+### B# ainda abertos (resumo)
+
+B8 (parcial: chave Gemini no bundle) e B22 (parcial: convite só local). Novos abertos: N3 a N11. Itens do backlog original sem teste e2e de regressão: B6, B7, B8, B13, B14, B18, B23, B27, B30, B33 a B36.
