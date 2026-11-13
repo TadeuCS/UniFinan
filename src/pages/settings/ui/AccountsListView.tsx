@@ -45,10 +45,10 @@ export const AccountsListView: React.FC = () => {
       ) : (
         <>
           <div className={`${CARD_CLASS} p-5`}>
-            <p className="text-sm text-slate-600 dark:text-slate-400">Saldo total em contas</p>
+            <p className="text-sm text-slate-600 dark:text-slate-400">Patrimônio total em contas</p>
             <p className={`text-4xl font-bold tabular-nums mt-1 ${total < 0 ? 'text-danger-700 dark:text-danger-400' : 'text-slate-900 dark:text-slate-100'}`}>{money(total)}</p>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-2">
-              Soma de {accounts.length} {accounts.length === 1 ? 'conta' : 'contas'} · cartões de crédito não entram
+              Inclui poupança e investimentos · soma de {accounts.length} {accounts.length === 1 ? 'conta' : 'contas'} · cartões de crédito não entram
             </p>
           </div>
 
