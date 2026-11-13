@@ -45,6 +45,7 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({ stats, showProvisioned
                 {showProvisioned && isCurrentMonth && (
                     <span className="text-sm text-slate-600 dark:text-slate-400">
                         Disponível hoje: <strong className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">{money(stats.currentLiquidBalance)}</strong>
+                        <span className="block text-xs text-slate-600 dark:text-slate-400">Não inclui poupança nem investimentos</span>
                     </span>
                 )}
             </div>

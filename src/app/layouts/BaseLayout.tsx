@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, Link } from 'react-router-dom';
+import { NavLink, useLocation, Link } from 'react-router-dom';
+import { SuspenseOutlet } from './PageFallback';
 import { useApp } from '@app/providers/AppProvider';
 import { Icon, Sidebar, SidebarContent, ThemeToggle, Avatar } from '@shared/ui';
 
@@ -93,7 +94,7 @@ export const PrivateLayout: React.FC = () => {
 
           <main className={`flex-1 overflow-y-auto no-scrollbar px-4 pb-4 md:px-8 animate-fade-in ${!showHeader ? 'pt-6' : 'pt-2'} ${showBottomNav ? 'pb-28 md:pb-4' : ''}`}>
             <div className="md:w-full md:max-w-7xl md:mx-auto max-w-md mx-auto w-full">
-                <Outlet />
+                <SuspenseOutlet />
             </div>
           </main>
 
