@@ -97,10 +97,8 @@ test.describe('Navegacao', () => {
   });
 
   test('rota desconhecida nao deixa a tela em branco', async ({ page }) => {
-    test.fixme(true, 'BUG-03: sem rota catch-all, rota desconhecida renderiza pagina totalmente vazia');
     await go(page, '/');
     await page.goto('/#/rota-que-nao-existe');
-    // PR #10 corrige o BUG-03: para ligar este teste basta remover o test.fixme acima
     await expect(page.getByText('Página não encontrada')).toBeVisible();
   });
 
@@ -112,5 +110,18 @@ test.describe('Navegacao', () => {
   test('carga direta (F5/deep link) em rota privada mantem a rota', async ({ page }) => {
     await goDeep(page, '/transactions');
     await expect(page).toHaveURL(/#\/transactions$/);
+  });
+
+  test('falha ao carregar o chunk de uma tela mostra o ErrorBoundary e mantem o shell', async ({ page }) => {
+    // bloqueia o modulo da tela Metas: chunk com hash no build (assets/Goals-*.js) ou o modulo-fonte no dev server
+    await page.route(/(\/assets\/Goals[^/]*\.js|\/src\/pages\/goals\/ui\/Goals\.tsx)/, (route) => route.abort());
+    await go(page, '/');
+    await page.goto('/#/goals');
+    // lazyWithRetry: tenta de novo, recarrega a pagina uma vez e entao entrega o erro ao ErrorBoundary
+    await expect(page.getByText('Algo deu errado ao carregar esta tela')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: 'Recarregar' })).toBeVisible();
+    // o shell (menu/navegacao) continua utilizavel
+    if (isMobile(page)) await expect(page.getByRole('button', { name: 'Abrir menu' })).toBeVisible();
+    else await expect(page.getByRole('navigation').first()).toBeVisible();
   });
 });

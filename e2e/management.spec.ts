@@ -1,5 +1,5 @@
 import { test, expect, go, auditA11y, auditTouchTargets } from './fixtures';
-import { balanceRegion, createAccount, createTransaction, persistenceFixme, readState } from './helpers';
+import { balanceRegion, createAccount, createTransaction, readState } from './helpers';
 
 test.describe('Membros', () => {
   test('carrega com o usuario atual e sem erros', async ({ page, errors }) => {
@@ -90,7 +90,6 @@ test.describe('Categorias', () => {
   });
 
   test('categoria persiste apos reload', async ({ page }) => {
-    persistenceFixme(test);
     await go(page, '/categories');
     await page.getByRole('button', { name: 'Nova categoria' }).click();
     await page.getByRole('dialog').getByLabel('Nome').fill('Persist E2E');

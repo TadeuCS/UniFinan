@@ -3,7 +3,7 @@
 Medido contra `origin/main` com os PRs #1 a #8 (UI e lógica das fases 2A a 2D). Bugs ainda abertos estão marcados nos specs com `test.fixme(true, 'BUG-NN: ...')`. Os corrigidos viraram testes de regressão ativos.
 A coluna **Backlog** cruza com os ids `B#` de `docs/telas/README.md`. "novo" = não estava no backlog.
 
-## Ainda abertos
+## Registro original (BUG-03, BUG-25 e BUG-27 já corrigidos no PR #10, ver abaixo)
 
 | Id | Backlog | Tela | Passos | Esperado | Obtido | Arquivo:linha provável | Sev. | Impacto ao usuário |
 |---|---|---|---|---|---|---|---|---|
@@ -39,17 +39,16 @@ Cobertura que depende de integração externa e continua manual: leitura de PDF 
 | (novo, corrigido) | Ajuste de saldo dava pontos de gamificação | `accounts.spec.ts` "ajuste de saldo não gera pontos" |
 | (novo, corrigido) | Excluir conta com cartão vinculado | `accounts.spec.ts` "excluir conta com cartão vinculado é bloqueado" |
 
-## Corrigidos no PR #10 (histórico mantido acima)
+## Corrigidos no PR #10 (histórico mantido nas linhas acima)
 
-Os testes `fixme` correspondentes serão reativados depois do merge do #10.
-
-- BUG-03: corrigido no PR #10 (rota inexistente mostra "Página não encontrada"). Reativar o teste em `navigation.spec.ts` removendo o `test.fixme`.
-- BUG-25: corrigido no PR #10 (persistência no dev server). Reativar os testes de persistência removendo `persistenceFixme` e o `guardEarlyWrites` de `seedState`, se ainda usado.
-- BUG-27: corrigido no PR #10 só no rótulo: `/accounts` passa a dizer "Patrimônio total em contas" (apoio "Inclui poupança e investimentos"); os valores continuam os mesmos. Os testes já aceitam os dois rótulos.
+- BUG-03: corrigido no PR #10 (rota inexistente mostra "Página não encontrada"). Teste de regressão ativo em `navigation.spec.ts`.
+- BUG-25: corrigido no PR #10 (o estado do demo não some mais no F5 em dev). Os testes de persistência rodam também no dev server.
+- BUG-27: corrigido no PR #10 só no rótulo: `/accounts` passa a dizer "Patrimônio total em contas" (apoio "Inclui poupança e investimentos"); os valores continuam os mesmos. Os testes aceitam os dois rótulos.
 
 ## Limitações
 
 - Itens do backlog sem teste e2e: B6, B7, B8 (modo real, chaves), B13 a B15 (fatura/limite, só unitário), B23, B24, B27, B30 a B36.
 - Fonte Material Symbols e demais recursos externos são bloqueados e substituídos por CSS local (testes herméticos e rápidos).
-- Persistência após reload só passa no build de produção: `E2E_BUILD=1 npx playwright test` (BUG-25).
+- Carga fria de `/#/login?invite=` não é testável aqui: com `VITE_SKIP_LOGIN=true` o app autentica o usuário demo no reload e sai de `/login`. O convite é coberto sem reload (logout + troca de hash). Cobrir a carga fria exigiria um webServer sem SKIP_LOGIN.
+- `E2E_BUILD=1` valida o build de produção (code splitting por rota, sem StrictMode duplo); o teste de falha de chunk roda nos dois modos.
 - Alvos de toque < 44px e controles sem nome são **anotados** (`test.info().annotations`, visíveis no relatório HTML), não falham o teste.

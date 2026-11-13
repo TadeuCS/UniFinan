@@ -5,7 +5,6 @@ import {
   createCard,
   createTransaction,
   fillAndSubmitTransaction,
-  persistenceFixme,
   readState,
 } from './helpers';
 
@@ -75,7 +74,6 @@ test.describe('Formulario de transacao', () => {
   });
 
   test('transacao e persistida apos reload', async ({ page }) => {
-    persistenceFixme(test);
     await createAccount(page, 'Conta D', '500');
     await createTransaction(page, { amount: '10', description: 'Persistente E2E' });
     await page.reload();

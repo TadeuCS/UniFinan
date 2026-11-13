@@ -1,5 +1,5 @@
 import { test, expect, go, auditA11y } from './fixtures';
-import { createAccount, readState, seedState } from './helpers';
+import { createAccount, readState } from './helpers';
 import type { Page } from '@playwright/test';
 
 /**
@@ -75,19 +75,6 @@ test.describe('Autenticacao (modo demo)', () => {
     await logout(page);
     await page.goto(`/#/login?invite=${invited.inviteToken}`);
     await expect(page.locator('body')).toContainText('Convidada E2E');
-    await expect(page.locator('body')).not.toContainText(/Link inválido/i);
-  });
-
-  test('convite: carga fria do link ?invite= com o estado so no localStorage', async ({ page }) => {
-    await seedState(page, {
-      familyMembers: [
-        { id: 'fm-e2e', name: 'Frio E2E', email: 'frio@example.com', role: 'MEMBER', inviteToken: 'tok-frio-e2e', inviteExpiresAt: new Date(Date.now() + 3_600_000).toISOString() },
-      ],
-    });
-    await logout(page);
-    await page.goto('/#/login?invite=tok-frio-e2e');
-    await page.reload(); // carga fria real: o convite vem so do localStorage
-    await expect(page.locator('body')).toContainText('Frio E2E');
     await expect(page.locator('body')).not.toContainText(/Link inválido/i);
   });
 

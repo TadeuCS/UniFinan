@@ -34,6 +34,13 @@ export const test = base.extend<{ errors: string[] }>({
       if (!sessionStorage.getItem('__e2e_cleared')) {
         try {
           localStorage.clear();
+          // Sem estado salvo o app demo hidrata INITIAL_STATE (conta "Carteira", membros e notificacoes de
+          // exemplo; desde o PR #10 isso nao e mais sobrescrito por um estado vazio). Os specs partem do app
+          // vazio, entao partimos de um estado salvo sem esses dados de exemplo.
+          localStorage.setItem(
+            'finance_app_state_v4',
+            JSON.stringify({ accounts: [], creditCards: [], notifications: [], familyMembers: [] }),
+          );
           sessionStorage.setItem('__e2e_cleared', '1');
         } catch {
           /* ignore */

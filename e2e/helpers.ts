@@ -1,38 +1,14 @@
 import { expect, go } from './fixtures';
 import type { Locator, Page } from '@playwright/test';
 
-/**
- * Semeia o estado do app (localStorage `finance_app_state_v4`) antes do primeiro load do teste.
- *
- * `guardEarlyWrites` (padrao false): ignora gravacoes dessa chave nos 2s iniciais. Ligue SO se o teste
- * precisa do seed intacto no dev server, onde o React.StrictMode monta o AppProvider 2x e o efeito de
- * persistencia sobrescreve o seed com o estado inicial (BUG-25). Efeito colateral: MASCARA o BUG-25 e
- * descarta qualquer gravacao legitima do app nesse intervalo. Nao use em teste que valida persistencia.
- */
-export async function seedState(page: Page, partial: Record<string, unknown>, opts: { guardEarlyWrites?: boolean } = {}) {
-  await page.addInitScript(
-    ({ data, guard }) => {
-      if (sessionStorage.getItem('__e2e_seeded')) return;
-      sessionStorage.setItem('__e2e_seeded', '1');
-      const KEY = 'finance_app_state_v4';
-      localStorage.setItem(KEY, JSON.stringify(data));
-      if (!guard) return;
-      const orig = Storage.prototype.setItem;
-      Storage.prototype.setItem = function (k: string, v: string) {
-        if (k === KEY && performance.now() < 2000) return;
-        return orig.call(this, k, v);
-      };
-    },
-    { data: partial, guard: !!opts.guardEarlyWrites },
-  );
+/** Semeia o estado do app (localStorage `finance_app_state_v4`) antes do primeiro load do teste. */
+export async function seedState(page: Page, partial: Record<string, unknown>) {
+  await page.addInitScript((data) => {
+    if (sessionStorage.getItem('__e2e_seeded')) return;
+    sessionStorage.setItem('__e2e_seeded', '1');
+    localStorage.setItem('finance_app_state_v4', JSON.stringify(data));
+  }, partial);
 }
-
-/** Persistencia em localStorage so e confiavel no build de producao se o BUG-25 ainda estiver aberto. */
-export const persistenceFixme = (test: { fixme: (cond: boolean, desc: string) => void }) =>
-  test.fixme(
-    !process.env.E2E_BUILD,
-    'BUG-25: no dev server (StrictMode) o estado do modo demo e sobrescrito no reload. Rode com E2E_BUILD=1 (build de producao) para validar',
-  );
 
 /** Cria uma conta pela UI (/new-account). Termina em /accounts. */
 export async function createAccount(page: Page, name: string, balance: string, type?: 'Poupança' | 'Investimento' | 'Dinheiro') {

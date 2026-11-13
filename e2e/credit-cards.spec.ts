@@ -1,5 +1,5 @@
 import { test, expect, go, auditA11y, auditTouchTargets } from './fixtures';
-import { createAccount, createCard, fillAndSubmitTransaction, persistenceFixme } from './helpers';
+import { createAccount, createCard, fillAndSubmitTransaction } from './helpers';
 
 test.describe('Cartoes de credito', () => {
   test('lista vazia: estado vazio leva ao cadastro', async ({ page, errors }) => {
@@ -45,7 +45,6 @@ test.describe('Cartoes de credito', () => {
   });
 
   test('cartao criado persiste apos reload', async ({ page }) => {
-    persistenceFixme(test);
     await createAccount(page, 'Conta Cartao', '1000');
     await createCard(page, 'Cartao Persist');
     await page.reload();
