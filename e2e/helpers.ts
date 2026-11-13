@@ -1,21 +1,30 @@
 import { expect, go } from './fixtures';
 import type { Locator, Page } from '@playwright/test';
 
-/** Semeia o estado do app (localStorage `finance_app_state_v4`) antes do primeiro load do teste. */
-export async function seedState(page: Page, partial: Record<string, unknown>) {
-  await page.addInitScript((data) => {
-    if (sessionStorage.getItem('__e2e_seeded')) return;
-    sessionStorage.setItem('__e2e_seeded', '1');
-    const KEY = 'finance_app_state_v4';
-    localStorage.setItem(KEY, JSON.stringify(data));
-    // No dev server o React.StrictMode monta o AppProvider 2x e o efeito de persistencia pode gravar o
-    // estado inicial por cima do seed antes da 2a leitura (BUG-25). Ignora gravacoes dessa chave nos 2s iniciais.
-    const orig = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (k: string, v: string) {
-      if (k === KEY && performance.now() < 2000) return;
-      return orig.call(this, k, v);
-    };
-  }, partial);
+/**
+ * Semeia o estado do app (localStorage `finance_app_state_v4`) antes do primeiro load do teste.
+ *
+ * `guardEarlyWrites` (padrao false): ignora gravacoes dessa chave nos 2s iniciais. Ligue SO se o teste
+ * precisa do seed intacto no dev server, onde o React.StrictMode monta o AppProvider 2x e o efeito de
+ * persistencia sobrescreve o seed com o estado inicial (BUG-25). Efeito colateral: MASCARA o BUG-25 e
+ * descarta qualquer gravacao legitima do app nesse intervalo. Nao use em teste que valida persistencia.
+ */
+export async function seedState(page: Page, partial: Record<string, unknown>, opts: { guardEarlyWrites?: boolean } = {}) {
+  await page.addInitScript(
+    ({ data, guard }) => {
+      if (sessionStorage.getItem('__e2e_seeded')) return;
+      sessionStorage.setItem('__e2e_seeded', '1');
+      const KEY = 'finance_app_state_v4';
+      localStorage.setItem(KEY, JSON.stringify(data));
+      if (!guard) return;
+      const orig = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k: string, v: string) {
+        if (k === KEY && performance.now() < 2000) return;
+        return orig.call(this, k, v);
+      };
+    },
+    { data: partial, guard: !!opts.guardEarlyWrites },
+  );
 }
 
 /** Persistencia em localStorage so e confiavel no build de producao se o BUG-25 ainda estiver aberto. */

@@ -62,11 +62,12 @@ export async function go(page: Page, route: string) {
   await page.locator('#root > *').first().waitFor({ state: 'attached' });
 }
 
-/** Carga completa direta em uma rota (sem passar pela home) — usado para testar deep link / reload. */
+/** Carga completa direta em uma rota privada (sem passar pela home) — usado para testar deep link / reload. */
 export async function goDeep(page: Page, route: string) {
   await page.goto(`/#${route}`, { waitUntil: 'domcontentloaded' });
-  await page.locator('#root > *').first().waitFor({ state: 'attached' });
-  await page.waitForTimeout(500);
+  // espera o shell privado (o usuario demo so e setado depois do 1o render) e confere que a rota foi mantida
+  await page.locator('main').first().waitFor({ state: 'visible' });
+  await expect(page).toHaveURL(new RegExp(`#${route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
 }
 
 export const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 768;

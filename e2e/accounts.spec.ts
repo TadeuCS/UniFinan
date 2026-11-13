@@ -29,6 +29,7 @@ test.describe('Contas', () => {
     await go(page, '/new-account');
     await page.getByRole('button', { name: 'Criar conta' }).click();
     await expect(page).toHaveURL(/#\/new-account$/);
+    await expect(page.getByText('Informe o nome da conta.')).toBeVisible();
   });
 
   test('criar conta: aparece na lista, no total e no dashboard', async ({ page }) => {
@@ -36,7 +37,7 @@ test.describe('Contas', () => {
     const link = page.getByRole('link', { name: /Nubank E2E/ });
     await expect(link).toContainText('Poupança');
     await expect(link).toContainText('2.500,00');
-    await expect(page.getByText('Saldo total em contas').locator('..')).toContainText('2.500,00');
+    await expect(page.getByText(/(Saldo|Patrimônio) total em contas/).locator('..')).toContainText('2.500,00');
     await go(page, '/');
     await expect(page.getByRole('region', { name: 'Contas' }).getByRole('link', { name: /Nubank E2E/ })).toBeVisible();
   });
@@ -102,14 +103,25 @@ test.describe('Contas', () => {
   });
 
   test('ajuste de saldo (editar) nao gera pontos de gamificacao', async ({ page }) => {
+    const points = async () => (await readState(page)).gamification?.totalPoints ?? 0;
     await createAccount(page, 'Pontos E2E', '100');
-    const before = (await readState(page)).user?.points ?? 0;
+    // controle positivo: uma transacao normal vale +10 (se isto falhar, o teste nao mede nada)
+    const p0 = await points();
+    await createTransaction(page, { amount: '5', description: 'Controle pontos' });
+    await expect.poll(points).toBe(p0 + 10);
+
+    const before = await points();
+    await go(page, '/accounts');
     await page.getByRole('link', { name: /Pontos E2E/ }).click();
     await page.getByRole('navigation', { name: 'Ações da conta' }).getByRole('button', { name: 'Editar' }).click();
     await page.getByLabel(/Saldo/).fill('900');
     await page.getByRole('button', { name: /Salvar/ }).click();
-    const after = (await readState(page)).user?.points ?? 0;
-    expect(after).toBe(before);
+    // espera o novo saldo na UI antes de ler o estado
+    await go(page, '/accounts');
+    await expect(page.getByRole('link', { name: /Pontos E2E/ })).toContainText('900,00');
+    const adjusted = (await readState(page)).accounts.find((a: { name: string }) => a.name === 'Pontos E2E');
+    expect(adjusted.balance).toBe(900);
+    expect(await points()).toBe(before);
   });
 
   test('excluir conta pede confirmacao e remove', async ({ page }) => {
@@ -166,6 +178,7 @@ test.describe('Contas', () => {
     await go(page, '/accounts');
     await expect(page.getByRole('link', { name: /Seed Um/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /Seed Dois/ })).toBeVisible();
-    await expect(page.getByText('Saldo total em contas').locator('..')).toContainText('1.500,00');
+    // confere o valor, nao o rotulo do titulo (BUG-27: o rotulo vai mudar)
+    await expect(page.getByRole('main')).toContainText('1.500,00');
   });
 });

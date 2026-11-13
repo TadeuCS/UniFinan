@@ -1,5 +1,5 @@
-import { test, expect, go, goDeep, auditA11y } from './fixtures';
-import { createAccount, readState } from './helpers';
+import { test, expect, go, auditA11y } from './fixtures';
+import { createAccount, readState, seedState } from './helpers';
 import type { Page } from '@playwright/test';
 
 /**
@@ -11,7 +11,8 @@ async function logout(page: Page) {
   await go(page, '/settings');
   await page.getByRole('button', { name: 'Sair da conta' }).first().click();
   const dialog = page.getByRole('dialog');
-  if (await dialog.isVisible().catch(() => false)) await dialog.getByRole('button', { name: /^Sair/ }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: /^Sair/ }).click();
   await expect(page).toHaveURL(/#\/login/);
 }
 
@@ -77,6 +78,19 @@ test.describe('Autenticacao (modo demo)', () => {
     await expect(page.locator('body')).not.toContainText(/Link inválido/i);
   });
 
+  test('convite: carga fria do link ?invite= com o estado so no localStorage', async ({ page }) => {
+    await seedState(page, {
+      familyMembers: [
+        { id: 'fm-e2e', name: 'Frio E2E', email: 'frio@example.com', role: 'MEMBER', inviteToken: 'tok-frio-e2e', inviteExpiresAt: new Date(Date.now() + 3_600_000).toISOString() },
+      ],
+    });
+    await logout(page);
+    await page.goto('/#/login?invite=tok-frio-e2e');
+    await page.reload(); // carga fria real: o convite vem so do localStorage
+    await expect(page.locator('body')).toContainText('Frio E2E');
+    await expect(page.locator('body')).not.toContainText(/Link inválido/i);
+  });
+
   test('convite com token desconhecido mostra "Link invalido"', async ({ page }) => {
     await logout(page);
     await page.goto('/#/login?invite=token-que-nao-existe');
@@ -85,7 +99,8 @@ test.describe('Autenticacao (modo demo)', () => {
 
   test('carga direta (F5) em rota privada mantem a rota', async ({ page }) => {
     await go(page, '/transactions');
-    await goDeep(page, '/transactions');
+    await page.reload();
+    await expect(page.locator('main').first()).toBeVisible();
     await expect(page).toHaveURL(/#\/transactions$/);
   });
 });

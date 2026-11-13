@@ -7,9 +7,9 @@ A coluna **Backlog** cruza com os ids `B#` de `docs/telas/README.md`. "novo" = n
 
 | Id | Backlog | Tela | Passos | Esperado | Obtido | Arquivo:linha provável | Sev. | Impacto ao usuário |
 |---|---|---|---|---|---|---|---|---|
-| BUG-03 | novo | qualquer rota inexistente | Abrir `#/rota-que-nao-existe` | Redireciona para a home ou mostra "página não encontrada" | Página totalmente vazia (sem rota catch-all) | `src/app/App.tsx` (`<Routes>` sem `path="*"`) | baixa | Link quebrado ou digitado errado deixa o usuário sem saída |
-| BUG-25 | novo | todo o modo demo, só no dev server | Criar uma conta, recarregar a página (F5) | A conta continua lá | Estado volta ao inicial: o efeito de persistência grava o estado inicial por cima antes da 2ª leitura do `React.StrictMode`. No build de produção funciona (validado com `E2E_BUILD=1`) | `src/app/providers/AppProvider.tsx` (efeito de persistência, ~linha 211, sem guarda de hidratação) + `src/main.tsx` | média (só dev) | Em dev os dados do demo somem a cada reload; atrapalha QA e demonstração em `npm run dev`. Em produção não ocorre |
-| BUG-27 | novo (a confirmar) | `/` × `/accounts` | Ter uma conta corrente de R$ 1.000 e uma poupança de R$ 500 | Saldo do dashboard e total de contas coerentes, ou rótulo explicando a diferença | `/accounts` mostra "Saldo total em contas R$ 1.500,00"; o dashboard mostra R$ 1.000,00 (poupança fora do saldo) | `src/shared/hooks/useFinancialStats.ts` (saldo) × `AccountsListView` | baixa | Dois totais diferentes sem explicação |
+| BUG-03 | novo | qualquer rota inexistente | Abrir `#/rota-que-nao-existe` | Redireciona para a home ou mostra "página não encontrada" | Página totalmente vazia (sem rota catch-all) | `src/app/App.tsx:60-88` (`<Routes>` sem `path="*"`; falta a rota catch-all antes do `</Routes>` na linha 88) | baixa | Link quebrado ou digitado errado deixa o usuário sem saída |
+| BUG-25 | novo | todo o modo demo, só no dev server | Criar uma conta, recarregar a página (F5) | A conta continua lá | Estado volta ao inicial: o efeito de persistência grava o estado inicial por cima antes da 2ª leitura do `React.StrictMode`. No build de produção funciona (validado com `E2E_BUILD=1`) | `src/app/providers/AppProvider.tsx:265-271` (efeito de persistência, sem guarda de hidratação; hidratação em `:161`; o listener de autenticação fica em ~`:211`) + `src/main.tsx` | média (só dev) | Em dev os dados do demo somem a cada reload; atrapalha QA e demonstração em `npm run dev`. Em produção não ocorre |
+| BUG-27 | novo (a confirmar) | `/` × `/accounts` | Ter uma conta corrente de R$ 1.000 e uma poupança de R$ 500 | Saldo do dashboard e total de contas coerentes, ou rótulo explicando a diferença | `/accounts` mostra "Saldo total em contas R$ 1.500,00"; o dashboard mostra R$ 1.000,00 (poupança fora do saldo) | `src/shared/lib/monthStats.ts:18` (`isLiquidAccount`, só CHECKING e CASH) e `:39` (`currentLiquidBalance`) × `src/pages/settings/ui/AccountsListView.tsx:20` (soma todas as contas) | baixa | Dois totais diferentes sem explicação |
 
 Cobertura que depende de integração externa e continua manual: leitura de PDF por IA (sem chave o app mostra erro claro; o caminho de sucesso não é testado), login real (Supabase, Google, magic link) e envio de lembretes.
 
@@ -38,6 +38,14 @@ Cobertura que depende de integração externa e continua manual: leitura de PDF 
 | (novo, corrigido) | Rótulos sem associação, botões só com ícone, switches sem nome, Esc no drawer/modal, FAB sem nome, linhas do extrato sem role | `getByLabel`/`getByRole` em todos os specs; `navigation.spec.ts`; `transactions.spec.ts` |
 | (novo, corrigido) | Ajuste de saldo dava pontos de gamificação | `accounts.spec.ts` "ajuste de saldo não gera pontos" |
 | (novo, corrigido) | Excluir conta com cartão vinculado | `accounts.spec.ts` "excluir conta com cartão vinculado é bloqueado" |
+
+## Corrigidos no PR #10 (histórico mantido acima)
+
+Os testes `fixme` correspondentes serão reativados depois do merge do #10.
+
+- BUG-03: corrigido no PR #10 (rota inexistente mostra "Página não encontrada"). Reativar o teste em `navigation.spec.ts` removendo o `test.fixme`.
+- BUG-25: corrigido no PR #10 (persistência no dev server). Reativar os testes de persistência removendo `persistenceFixme` e o `guardEarlyWrites` de `seedState`, se ainda usado.
+- BUG-27: corrigido no PR #10 só no rótulo: `/accounts` passa a dizer "Patrimônio total em contas" (apoio "Inclui poupança e investimentos"); os valores continuam os mesmos. Os testes já aceitam os dois rótulos.
 
 ## Limitações
 

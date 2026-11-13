@@ -230,7 +230,8 @@ test.describe('Configuracoes', () => {
     await go(page, '/settings');
     await page.getByRole('button', { name: 'Sair da conta' }).first().click();
     const dialog = page.getByRole('dialog');
-    if (await dialog.isVisible().catch(() => false)) await dialog.getByRole('button', { name: /^Sair/ }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: /^Sair/ }).click();
     await expect(page).toHaveURL(/#\/login/);
   });
 });

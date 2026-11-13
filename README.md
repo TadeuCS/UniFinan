@@ -36,6 +36,20 @@ Este projeto utiliza React + Vite.
     npm run dev
     ```
 
+## Testes e2e
+
+Playwright (modo demo, sem backend), projetos `mobile` e `desktop`, porta 5199, fuso fixo `America/Sao_Paulo`.
+
+```bash
+npm ci
+npx playwright install --with-deps chromium   # ou: npm run test:e2e:install (maquina limpa / CI)
+npm run test:e2e                              # contra o dev server
+npm run test:e2e:build                        # E2E_BUILD=1: contra o build de producao
+```
+
+Os testes de persistencia (reload) so rodam com `E2E_BUILD=1` por causa do BUG-25 (ver `e2e/BUGS.md`).
+Em CI (`CI=1`) valem `forbidOnly` e 1 retry.
+
 ## 🔮 Roadmap (Próximos Passos)
 
 1.  Substituir o `localStorage` pelo **Supabase** para persistência real na nuvem.

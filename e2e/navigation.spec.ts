@@ -100,8 +100,8 @@ test.describe('Navegacao', () => {
     test.fixme(true, 'BUG-03: sem rota catch-all, rota desconhecida renderiza pagina totalmente vazia');
     await go(page, '/');
     await page.goto('/#/rota-que-nao-existe');
-    await expect(page.locator('body')).not.toHaveText('');
-    await expect(page.getByRole('main').or(page.getByRole('heading').first())).toBeVisible();
+    // PR #10 corrige o BUG-03: para ligar este teste basta remover o test.fixme acima
+    await expect(page.getByText('Página não encontrada')).toBeVisible();
   });
 
   test('/login redireciona para home quando ja autenticado (demo)', async ({ page }) => {

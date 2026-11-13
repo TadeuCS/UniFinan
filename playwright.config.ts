@@ -6,7 +6,8 @@ export default defineConfig({
   testDir: './e2e',
   outputDir: './test-results',
   fullyParallel: true,
-  retries: 0,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
   timeout: 30_000,
   expect: { timeout: 10_000 },
   workers: process.env.CI ? 2 : 4,
@@ -18,6 +19,8 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     locale: 'pt-BR',
+    // fixo: testes de data (dia local x UTC) nao podem depender do fuso do runner
+    timezoneId: 'America/Sao_Paulo',
   },
   webServer: {
     // E2E_BUILD=1: valida o build de producao (sem StrictMode duplo) em vez do dev server

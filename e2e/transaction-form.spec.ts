@@ -45,6 +45,7 @@ test.describe('Formulario de transacao', () => {
     await go(page, '/new-transaction');
     await page.getByRole('button', { name: 'Salvar despesa' }).click();
     await expect(page).toHaveURL(/#\/new-transaction$/);
+    await expect(page.getByText('Informe um valor maior que zero.')).toBeVisible();
   });
 
   test('sem conta cadastrada orienta a criar conta', async ({ page }) => {
@@ -127,6 +128,8 @@ test.describe('Formulario de transacao', () => {
   });
 
   test('transacao criada para o dia X aparece com a data X no extrato', async ({ page }) => {
+    // relogio fixo: o extrato abre no mes corrente, entao a data do teste nao pode depender de "hoje"
+    await page.clock.install({ time: new Date('2026-11-15T12:00:00-03:00') });
     await createAccount(page, 'Conta G', '100');
     await go(page, '/new-transaction');
     await fillAndSubmitTransaction(page, { amount: '5', description: 'Data E2E', date: '2026-11-03' });
@@ -167,7 +170,16 @@ test.describe('Formulario de transacao', () => {
       await page.getByRole('button', { name: 'Fixo', exact: true }).click();
       await fillAndSubmitTransaction(page, { amount: '50', description: 'Fixo E2E' });
       const st = await readState(page);
-      expect(st.transactions.filter((t: { description: string }) => t.description.includes('Fixo E2E')).length).toBeGreaterThan(1);
+      const items = st.transactions
+        .filter((t: { description: string }) => t.description.includes('Fixo E2E'))
+        .sort((a: { date: string }, b: { date: string }) => a.date.localeCompare(b.date));
+      expect(items.length).toBeGreaterThan(1);
+      const dates = items.map((t: { date: string }) => t.date);
+      expect(new Set(dates).size).toBe(dates.length);
+      for (const t of items.slice(1)) {
+        expect(t.date > items[0].date).toBe(true);
+        expect(t.status).toBe('PENDING');
+      }
     });
 
     test('transferencia debita a origem e credita o destino', async ({ page }) => {
@@ -182,7 +194,7 @@ test.describe('Formulario de transacao', () => {
       await expect(page.getByRole('link', { name: /Origem E2E/ })).toContainText('800,00');
       await expect(page.getByRole('link', { name: /Destino E2E/ })).toContainText('200,00');
       // transferencia nao e despesa: saldo total em contas permanece
-      await expect(page.getByText('Saldo total em contas').locator('..')).toContainText('1.000,00');
+      await expect(page.getByText(/(Saldo|Patrimônio) total em contas/).locator('..')).toContainText('1.000,00');
     });
 
     test('compra no cartao nao reduz o saldo da conta e aparece na fatura', async ({ page }) => {
