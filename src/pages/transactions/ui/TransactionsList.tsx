@@ -269,8 +269,8 @@ export const TransactionsList: React.FC = () => {
                 <EmptyState
                     icon="search_off"
                     title="Nenhuma transação encontrada"
-                    description={searchQuery ? `Nada para "${searchQuery}" com os filtros atuais.` : month ? 'Nada neste período. Navegue pelos meses ou veja tudo.' : 'Nada com os filtros atuais.'}
-                    action={hasRefinement ? <Button variant="secondary" onClick={() => { clearFilters(); setSearchQuery(''); setKind('ALL'); }}>Limpar filtros</Button> : <Button variant="secondary" onClick={() => setMonth(null)}>Ver tudo</Button>}
+                    description={searchQuery ? `Nada para "${searchQuery}" com os filtros atuais.` : hasRange ? 'Nada no período De/Até selecionado. Ajuste as datas ou limpe o período.' : month ? 'Nada neste período. Navegue pelos meses ou veja tudo.' : 'Nada com os filtros atuais.'}
+                    action={hasRange ? <Button variant="secondary" onClick={() => { setStartDate(''); setEndDate(''); }}>Limpar período</Button> : hasRefinement ? <Button variant="secondary" onClick={() => { clearFilters(); setSearchQuery(''); setKind('ALL'); }}>Limpar filtros</Button> : <Button variant="secondary" onClick={() => setMonth(null)}>Ver tudo</Button>}
                 />
             )}
 
