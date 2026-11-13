@@ -1,5 +1,5 @@
 import React from 'react';
-import { Outlet } from 'react-router-dom';
+import { SuspenseOutlet } from './PageFallback';
 
 export const AuthLayout: React.FC = () => {
   return (
@@ -9,7 +9,7 @@ export const AuthLayout: React.FC = () => {
        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[30%] bg-slate-900/5 dark:bg-primary-500/5 rounded-full blur-3xl pointer-events-none"></div>
        
        <div className="w-full max-w-md relative z-10">
-         <Outlet />
+         <SuspenseOutlet />
        </div>
     </div>
   );

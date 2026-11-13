@@ -1,30 +1,28 @@
-import React from 'react';
+import React, { lazy } from 'react';
 import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from '@app/providers/AppProvider';
 import { PrivateLayout } from '@app/layouts/BaseLayout';
 import { AuthLayout } from '@app/layouts/AuthLayout';
 
-// Pages
-import { Dashboard } from '@pages/dashboard/ui/Dashboard';
-import { TransactionForm } from '@pages/transactions/ui/TransactionForm';
-import { TransactionsList } from '@pages/transactions/ui/TransactionsList';
-import { InvoiceImport } from '@pages/transactions/ui/InvoiceImport';
-import { Gamification } from '@pages/gamification/ui/Gamification';
-import { Goals } from '@pages/goals/ui/Goals';
-import { AccountForm } from '@pages/accounts/ui/AccountForm';
-import { CreditCardForm } from '@pages/credit-cards/ui/CreditCardForm';
-import { Login } from '@pages/auth/ui/Login';
-import { NotificationsView } from '@pages/dashboard/ui/NotificationsView';
-import { NotFound } from '@pages/not-found/ui/NotFound';
-import { 
-  MembersView, 
-  AccountsListView, 
-  CardsListView, 
-  CategoriesView, 
-  BudgetsView, 
-  ReportsView, 
-  SettingsView 
-} from '@pages/settings/ui/ManagementViews';
+// Pages (carregadas por rota; export nomeado -> default para React.lazy)
+const Dashboard = lazy(() => import('@pages/dashboard/ui/Dashboard').then(m => ({ default: m.Dashboard })));
+const TransactionForm = lazy(() => import('@pages/transactions/ui/TransactionForm').then(m => ({ default: m.TransactionForm })));
+const TransactionsList = lazy(() => import('@pages/transactions/ui/TransactionsList').then(m => ({ default: m.TransactionsList })));
+const InvoiceImport = lazy(() => import('@pages/transactions/ui/InvoiceImport').then(m => ({ default: m.InvoiceImport })));
+const Gamification = lazy(() => import('@pages/gamification/ui/Gamification').then(m => ({ default: m.Gamification })));
+const Goals = lazy(() => import('@pages/goals/ui/Goals').then(m => ({ default: m.Goals })));
+const AccountForm = lazy(() => import('@pages/accounts/ui/AccountForm').then(m => ({ default: m.AccountForm })));
+const CreditCardForm = lazy(() => import('@pages/credit-cards/ui/CreditCardForm').then(m => ({ default: m.CreditCardForm })));
+const Login = lazy(() => import('@pages/auth/ui/Login').then(m => ({ default: m.Login })));
+const NotificationsView = lazy(() => import('@pages/dashboard/ui/NotificationsView').then(m => ({ default: m.NotificationsView })));
+const NotFound = lazy(() => import('@pages/not-found/ui/NotFound').then(m => ({ default: m.NotFound })));
+const MembersView = lazy(() => import('@pages/settings/ui/ManagementViews').then(m => ({ default: m.MembersView })));
+const AccountsListView = lazy(() => import('@pages/settings/ui/ManagementViews').then(m => ({ default: m.AccountsListView })));
+const CardsListView = lazy(() => import('@pages/settings/ui/ManagementViews').then(m => ({ default: m.CardsListView })));
+const CategoriesView = lazy(() => import('@pages/settings/ui/ManagementViews').then(m => ({ default: m.CategoriesView })));
+const BudgetsView = lazy(() => import('@pages/settings/ui/ManagementViews').then(m => ({ default: m.BudgetsView })));
+const ReportsView = lazy(() => import('@pages/settings/ui/ManagementViews').then(m => ({ default: m.ReportsView })));
+const SettingsView = lazy(() => import('@pages/settings/ui/ManagementViews').then(m => ({ default: m.SettingsView })));
 
 const AuthLoadingScreen: React.FC = () => (
   <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950" role="status" aria-label="Carregando">
