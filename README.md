@@ -16,7 +16,7 @@ Para entender profundamente como o projeto funciona e para onde ele vai, consult
 *   **Dashboard Intuitivo**: Visão clara de saldo atual vs. saldo projetado.
 *   **Gestão de Cartões Inteligente**: Controle de faturas, limites e pagamentos integrados.
 *   **Gamificação (Financial Bonding)**: Ganhe XP, suba de nível e mantenha streaks de economia.
-*   **Consultor IA (Gemini)**: Receba sugestões de recompensas reais baseadas na sua economia semanal.
+*   **Consultor IA**: Receba sugestões de recompensas reais baseadas na sua economia semanal.
 *   **Metas Compartilhadas**: Acompanhe o progresso de sonhos em comum (viagens, casa, carro).
 
 ## 🛠️ Instalação e Execução
@@ -31,7 +31,7 @@ Este projeto utiliza React + Vite.
 3.  **Configuração de Variáveis de Ambiente**:
     *   Crie um arquivo `.env` na raiz.
     *   Copie o conteúdo de `.env.example`.
-    *   Insira sua chave de API do Google Gemini.
+    *   Insira sua chave do OpenRouter em `VITE_OPENROUTER_API_KEY` (o `.env.example` traz um token de desenvolvimento que será revogado antes do deploy). Provedor e modelo: `VITE_LLM_PROVIDER`, `VITE_LLM_MODEL`.
 4.  **Rodar o projeto**:
     ```bash
     npm run dev

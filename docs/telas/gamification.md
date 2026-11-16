@@ -11,7 +11,7 @@ Mostrar nível, pontos, sequência, economia do mês, recompensa sugerida por IA
 1. Título "Conquistas" + subtítulo.
 2. **Nível**: "Nível N", "X pontos no total", barra de progresso (`progressbar`) e "Faltam N pontos para o nível N+1" (1000 pontos por nível).
 3. Dois cards: **Sequência** ("N dias", "Dias seguidos com lançamentos") e **Economia** ("Entradas menos saídas pagas neste mês", sem centavos).
-4. **Recompensa da semana**: texto sugerido (ou "Peça uma sugestão de pequeno mimo..."), nota "Gerada por IA (Gemini) a partir de um resumo...", botão "Sugerir recompensa" / "Nova sugestão" / "Analisando...". Erro (`role=alert`): "Não foi possível gerar a sugestão agora. Tente novamente mais tarde.".
+4. **Recompensa da semana**: texto sugerido (ou "Peça uma sugestão de pequeno mimo..."), nota "Gerada por IA a partir de um resumo...", botão "Sugerir recompensa" / "Nova sugestão" / "Analisando...". Erro (`role=alert`): "Não foi possível gerar a sugestão agora. Tente novamente mais tarde.".
 5. **Lista de conquistas** ("N de 3"): ícone, nome, descrição e selo "Desbloqueada" / "Bloqueada".
 
 ## Regras de negócio (tudo **derivado** dos dados, nada gravado à mão)
@@ -21,7 +21,7 @@ Mostrar nível, pontos, sequência, economia do mês, recompensa sugerida por IA
 - **Sequência**: dias consecutivos (até hoje ou ontem) com ao menos um lançamento, **excluindo** faturas, pagamentos de fatura e ajustes de saldo.
 - **Economia do mês**: entradas − saídas efetivadas do mês, sem transferências, faturas, pagamentos de fatura e ajustes.
 - **Conquistas**: "Primeiro Passo" (existe alguma despesa que não seja fatura, pagamento ou ajuste), "Economista Jr" (entradas > 0 e economia ≥ 10% da renda do mês), "Mestre do Orçamento" (sequência ≥ 30 dias). Como são recalculadas a cada render, uma conquista pode voltar a "Bloqueada" se os dados mudarem (ex.: despesa excluída).
-- A recompensa (`getGamificationAdvice`, `gemini-2.5-flash`) envia um resumo (investimentos, progresso das metas, pontos). O texto fica em `gamification.suggestedReward`. Sem chave, a chamada falha e a tela mostra o erro acima (não persiste o texto de erro).
+- A recompensa (`getGamificationAdvice`, modelo configurável) envia um resumo (investimentos, progresso das metas, pontos). O texto fica em `gamification.suggestedReward`. Sem chave, a chamada falha e a tela mostra o erro acima (não persiste o texto de erro).
 
 ## Estados
 
@@ -29,7 +29,7 @@ Sem dados: nível 1, 0 pontos, sequência "0 dias", economia R$ 0, conquistas bl
 
 ## Dados
 
-Lê `gamification` (derivado), `transactions`. Escreve: `setSuggestedReward`. Externo: Gemini (exige `VITE_GEMINI_API_KEY`, README R1). No modo real, a gamificação não é persistida no Supabase.
+Lê `gamification` (derivado), `transactions`. Escreve: `setSuggestedReward`. Externo: OpenRouter (exige `VITE_OPENROUTER_API_KEY`, README R1). No modo real, a gamificação não é persistida no Supabase.
 
 ## Cobertura e2e
 

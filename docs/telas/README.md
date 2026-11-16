@@ -19,11 +19,11 @@ Legenda de status: **ok** = funciona como a UI promete; **parcial** = funciona c
 | `/login` | Login / convite | `src/pages/auth/ui/Login.tsx` | Pública (`PublicRoute`: logado vai para `/` ou para a rota de origem) | parcial (modo real sem cobertura e2e; convite só no `localStorage`) | [login.md](login.md) |
 | `/` | Dashboard (Início) | `src/pages/dashboard/ui/Dashboard.tsx` | Privada | ok | [dashboard.md](dashboard.md) |
 | `/transactions` | Extrato | `src/pages/transactions/ui/TransactionsList.tsx` | Privada | ok | [transactions.md](transactions.md) |
-| `/new-transaction` | Nova transação | `src/pages/transactions/ui/TransactionForm.tsx` | Privada; FAB, Quick Actions e botão do header ocultos se `canManageTransactions=false` (rota não bloqueada) | ok (leitura de cupom exige chave Gemini) | [new-transaction.md](new-transaction.md) |
+| `/new-transaction` | Nova transação | `src/pages/transactions/ui/TransactionForm.tsx` | Privada; FAB, Quick Actions e botão do header ocultos se `canManageTransactions=false` (rota não bloqueada) | ok (leitura de cupom exige chave OpenRouter) | [new-transaction.md](new-transaction.md) |
 | `/edit-transaction/:id` | Editar / excluir transação | `TransactionForm.tsx` | Privada | ok | [new-transaction.md](new-transaction.md) |
-| `/import-invoice` | Importar fatura PDF | `src/pages/transactions/ui/InvoiceImport.tsx` | Privada | parcial (exige `VITE_GEMINI_API_KEY`; caminho de sucesso sem teste e2e) | [import-invoice.md](import-invoice.md) |
+| `/import-invoice` | Importar fatura PDF | `src/pages/transactions/ui/InvoiceImport.tsx` | Privada | parcial (exige `VITE_OPENROUTER_API_KEY`; caminho de sucesso sem teste e2e) | [import-invoice.md](import-invoice.md) |
 | `/goals` | Metas | `src/pages/goals/ui/Goals.tsx` | Privada; criar, editar e excluir só `role=ADMIN` | ok | [goals.md](goals.md) |
-| `/gamification` | Conquistas | `src/pages/gamification/ui/Gamification.tsx` | Privada | ok (recompensa exige chave Gemini) | [gamification.md](gamification.md) |
+| `/gamification` | Conquistas | `src/pages/gamification/ui/Gamification.tsx` | Privada | ok (recompensa exige chave OpenRouter) | [gamification.md](gamification.md) |
 | `/new-account` | Nova conta | `src/pages/accounts/ui/AccountForm.tsx` | Privada | ok | [new-account.md](new-account.md) |
 | `/edit-account/:id` | Detalhe, edição e extrato da conta | `AccountForm.tsx` | Privada | ok | [new-account.md](new-account.md) |
 | `/new-credit-card` | Novo cartão | `src/pages/credit-cards/ui/CreditCardForm.tsx` | Privada | ok | [new-credit-card.md](new-credit-card.md) |
@@ -115,7 +115,7 @@ Observação: as telas de gestão, formulários e `/notifications` não têm hea
 
 | # | Risco / pendência | Detalhe | Ação sugerida |
 |---|---|---|---|
-| R1 | **`VITE_GEMINI_API_KEY` exposta no bundle** | Todo `VITE_*` é embutido no JavaScript do navegador. `geminiService.ts` usa a chave direto no cliente (scan de cupom, importação de fatura PDF, recompensa de gamificação). Risco: uso da cota por terceiros. Sem a chave, as três funções mostram erro claro e não quebram. | Mover as chamadas ao Gemini para uma Edge Function e remover a variável do cliente. Até lá, usar chave restrita por domínio e cota. |
+| R1 | **`VITE_OPENROUTER_API_KEY` exposta no bundle** | Todo `VITE_*` é embutido no JavaScript do navegador. `aiService.ts` usa a chave (OpenRouter, token de desenvolvimento no `.env.example`, a ser revogado e rotacionado antes do deploy) direto no cliente (scan de cupom, importação de fatura PDF, recompensa de gamificação). Risco: uso da cota por terceiros. Sem a chave, as três funções mostram erro claro e não quebram. | Mover as chamadas ao LLM para um proxy/Edge Function e remover a variável do cliente. Até lá, usar chave restrita por domínio e cota. |
 | R2 | **Migração SQL do Supabase pendente (NÃO aplicada)** | As colunas `transactions.to_account_id`, `transactions.parent_transaction_id`, `transactions.invoice_card_id` e `transactions.settled_bills` não são gravadas (`databaseService.createTransaction/updateTransaction`). No modo real, ao recarregar: transferência perde o destino, séries perdem o agrupamento (excluir "toda a série" deixa de funcionar), faturas/pagamentos perdem o vínculo com o cartão (o cartão da fatura é inferido pela descrição exata "Fatura <nome>") e pagamentos perdem o log para estorno. Detalhe em `docs/ui-standardization/CONTRATO-2L.md` §7. | Requer OK explícito do usuário para aplicar a migração e incluir as colunas nos inserts. |
 | R3 | **Modo real: convites só no `localStorage`** | `familyMembers` no modo real é só `[usuário]`; membros, convites, notificações e dados de gamificação não existem no Supabase. Um convite só é válido no navegador do administrador. | Criar tabelas/Edge Function de convite antes de oferecer o recurso no modo real. |
 | R4 | **Sem exclusão de cartão** | Não há `deleteCreditCard` no provider nem botão na UI; só criar e editar. | Implementar (definir o destino das compras e faturas do cartão). |
@@ -141,8 +141,8 @@ IDs estáveis (`B1`…`B36`) do relatório original. Status reflete `c28c08f` (m
 | B4 | alta | `/new-transaction` | Parcelado e fixo não geravam lançamentos | corrigido nos PRs #3 (lógica) e #7 (UI) | `transaction-form.spec.ts` (parcelado, fixo) |
 | B5 | alta | `/new-transaction` | Transferência sem destino | corrigido nos PRs #3 e #7 | `transaction-form.spec.ts` (transferência) |
 | B6 | alta | global (modo real) | Criações com `user_id='u1'` | corrigido no PR #3 | sem e2e (modo real) |
-| B7 | alta | Gemini | Lia `VITE_API_KEY`; o `.env.example` define `VITE_GEMINI_API_KEY` | corrigido no PR #3 (lê `VITE_GEMINI_API_KEY`) | sem e2e (sem chave: erro claro em `invoice-import.spec.ts`, `gamification.spec.ts`) |
-| B8 | alta | global (segurança) | Segredos `VITE_*` no bundle | **aberto (parcial)**: Belvo, Stripe, Upstash, OneSignal e OpenAI removidos do cliente no PR #3; `VITE_GEMINI_API_KEY` continua exposta (R1) | sem e2e |
+| B7 | alta | Gemini | Lia `VITE_API_KEY`; o `.env.example` define `VITE_OPENROUTER_API_KEY` | corrigido no PR #3 (lê `VITE_OPENROUTER_API_KEY`) | sem e2e (sem chave: erro claro em `invoice-import.spec.ts`, `gamification.spec.ts`) |
+| B8 | alta | global (segurança) | Segredos `VITE_*` no bundle | **aberto (parcial)**: Belvo, Stripe, Upstash, OneSignal e OpenAI removidos do cliente no PR #3; `VITE_OPENROUTER_API_KEY` continua exposta (R1) | sem e2e |
 | B9 | alta | `/import-invoice` | PDF ignorado, conta `'a1'` fixa, sem cartão | corrigido no PR #7 (lê o PDF por IA, exige cartão, revisão antes de gravar) | `invoice-import.spec.ts` (sem chave); caminho de sucesso só manual |
 | B10 | alta | `/`, `/reports` | Cartão contado 2 a 3 vezes; `TRANSFER` virava despesa | corrigido no PR #3 | `transaction-form.spec.ts`, `credit-cards.spec.ts` |
 | B11 | alta | global (demo) | Logout no demo apagava os dados | corrigido no PR #3 | `auth.spec.ts` "sair da conta nao apaga os dados" |
@@ -193,4 +193,4 @@ Itens **novos** (não estavam no backlog original):
 
 ### B# ainda abertos (resumo)
 
-B8 (parcial: chave Gemini no bundle) e B22 (parcial: convite só local). Novos abertos: N3 a N11. Itens do backlog original sem teste e2e de regressão: B6, B7, B8, B13, B14, B18, B23, B27, B30, B33 a B36.
+B8 (parcial: chave OpenRouter no bundle) e B22 (parcial: convite só local). Novos abertos: N3 a N11. Itens do backlog original sem teste e2e de regressão: B6, B7, B8, B13, B14, B18, B23, B27, B30, B33 a B36.

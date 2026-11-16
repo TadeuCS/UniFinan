@@ -156,3 +156,6 @@ Este arquivo mantém um registro vivo de todas as alterações, funcionalidades 
 - Animações de entrada (`animate-fade-in`, `animate-scale-in`).
 - Feedback visual em formulários.
 - Ícones Material Symbols Rounded.
+
+## Não lançado
+- IA: Gemini substituído por camada LLM agnóstica (`src/shared/api/llm`) com provedor OpenRouter chamado direto do navegador. Variáveis: `VITE_LLM_PROVIDER`, `VITE_OPENROUTER_API_KEY`, `VITE_LLM_MODEL`. `@google/genai` removido. Risco: a chave `VITE_*` fica no bundle; trocar por proxy e rotacionar antes do deploy.
