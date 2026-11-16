@@ -1,9 +1,12 @@
-import { GoogleGenAI } from "@google/genai";
 import { AppState } from "../types";
 import { parseLocalDate, toLocalISODate } from "../lib/date";
+import { llm, LlmError } from "./llm";
 
-const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-const ai = new GoogleGenAI({ apiKey: apiKey || "" });
+const userMessage = (text: string) => [{ role: 'user' as const, content: text }];
+const extractJson = (text: string, open: '{' | '['): unknown => {
+    const match = text.match(open === '{' ? /\{[\s\S]*\}/ : /\[[\s\S]*\]/);
+    return match ? JSON.parse(match[0]) : null;
+};
 
 export const getGamificationAdvice = async (state: AppState): Promise<string> => {
   try {
@@ -17,18 +20,13 @@ export const getGamificationAdvice = async (state: AppState): Promise<string> =>
       - Economias: R$ ${totalSavings.toFixed(2)}
       - Metas: ${goalsProgress}
       - Pontos: ${state.gamification.totalPoints}
-      
+
       Sugira uma PEQUENA recompensa (mimo) barata ou gratuita para hoje. Responda em 1 parágrafo curto com emojis.
     `;
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: prompt,
-    });
-
-    return response.text || "Continue economizando!";
+    const text = await llm.chat(userMessage(prompt));
+    return text.trim() || "Continue economizando!";
   } catch (error) {
-    console.error("Gemini API Error:", error);
+    console.error("LLM Error", error);
     return "Não foi possível conectar ao consultor financeiro.";
   }
 };
@@ -45,22 +43,13 @@ export const analyzeReceiptImage = async (base64Image: string, mimeType: string 
             }
             Return ONLY raw JSON.
         `;
-
-        const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
-            contents: {
-                parts: [
-                    { inlineData: { mimeType, data: base64Image } },
-                    { text: prompt }
-                ]
-            }
-        });
-
-        const text = response.text || "{}";
-        const jsonMatch = text.match(/\{[\s\S]*\}/);
-        return jsonMatch ? JSON.parse(jsonMatch[0]) : null;
+        const text = await llm.chat([{ role: 'user', content: [
+            { type: 'image', mimeType, base64: base64Image },
+            { type: 'text', text: prompt },
+        ] }]);
+        return extractJson(text, '{');
     } catch (error) {
-        console.error("Gemini Image Error", error);
+        console.error("LLM Image Error", error);
         return null;
     }
 };
@@ -78,21 +67,15 @@ export const analyzeInvoicePDF = async (pdfTextContent: string): Promise<any[]> 
                 }
             ]
             Return ONLY raw JSON array.
-            
+
             Invoice Text:
             ${pdfTextContent.substring(0, 10000)}
         `;
-
-        const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
-            contents: prompt,
-        });
-
-        const text = response.text || "[]";
-        const jsonMatch = text.match(/\[[\s\S]*\]/);
-        return jsonMatch ? JSON.parse(jsonMatch[0]) : [];
+        const text = await llm.chat(userMessage(prompt));
+        const parsed = extractJson(text, '[');
+        return Array.isArray(parsed) ? parsed : [];
     } catch (error) {
-        console.error("Gemini PDF Error", error);
+        console.error("LLM PDF Error", error);
         return [];
     }
 }
@@ -106,11 +89,11 @@ export interface InvoicePdfItem {
 }
 
 /**
- * Le o PDF da fatura de verdade (o Gemini aceita PDF inline). Diferente de `analyzeInvoicePDF`,
+ * Le o PDF da fatura de verdade. Diferente de `analyzeInvoicePDF`,
  * LANCA erro quando nao ha chave, a leitura falha ou nao ha itens, para a tela mostrar a falha em vez de dados falsos.
  */
 export const extractInvoiceFromPdf = async (base64Pdf: string): Promise<InvoicePdfItem[]> => {
-    if (!apiKey) throw new Error('A leitura por IA não está configurada neste ambiente.');
+    if (!llm.isConfigured()) throw new Error('A leitura por IA não está configurada neste ambiente.');
     const prompt = `
         This is a credit card invoice PDF (Brazil). Extract ONLY purchases/charges as a JSON array:
         [{"date": "YYYY-MM-DD", "description": "Merchant", "amount": number (positive), "categoryGuess": "string"}]
@@ -118,16 +101,13 @@ export const extractInvoiceFromPdf = async (base64Pdf: string): Promise<InvoiceP
     `;
     let text = '';
     try {
-        const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
-            contents: { parts: [{ inlineData: { mimeType: 'application/pdf', data: base64Pdf } }, { text: prompt }] }
-        });
-        text = response.text || '';
+        text = await llm.chat([{ role: 'user', content: [
+            { type: 'pdf', filename: 'fatura.pdf', base64: base64Pdf },
+            { type: 'text', text: prompt },
+        ] }], { timeoutMs: 120_000 });
     } catch (error) {
-        const raw = error instanceof Error ? error.message : String(error);
-        console.error('Gemini PDF Error', error);
-        if (/429|quota|RESOURCE_EXHAUSTED/i.test(raw)) throw new Error('O serviço de leitura atingiu o limite de uso. Tente de novo em alguns minutos.');
-        if (/401|403|API key|PERMISSION_DENIED/i.test(raw)) throw new Error('A chave do serviço de leitura é inválida ou sem permissão.');
+        console.error('LLM PDF Error', error);
+        if (error instanceof LlmError) throw new Error(error.message);
         throw new Error('Não foi possível falar com o serviço de leitura. Verifique a conexão e tente de novo.');
     }
     let parsed: unknown = [];

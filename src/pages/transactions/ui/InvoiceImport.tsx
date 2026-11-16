@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '@app/providers/AppProvider';
 import { Badge, Button, EmptyState, Icon, IconButton, Input, Select } from '@shared/ui';
-import { extractInvoiceFromPdf } from '@shared/api/geminiService';
+import { extractInvoiceFromPdf } from '@shared/api/aiService';
 import { useMoney } from '@shared/hooks';
 import { dayOf, localDateToStorageISO, parseLocalDate, toLocalISODate } from '@shared/lib/date';
 

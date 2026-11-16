@@ -103,8 +103,8 @@ Substituir nas telas: `new Date().toISOString().split('T')[0]` por `toLocalISODa
 ## 6. Segurança e ambiente (B7, B8)
 
 - Removidos do cliente: `belvoService`, `notificationService` (OneSignal REST), `openAIService`. Nenhum era importado. `ENV` (`@shared/config/env`) e `.env.example` só têm Supabase URL/anon key, `VITE_GEMINI_API_KEY` e flags de demo.
-- `VITE_GEMINI_API_KEY` continua exposta no bundle (risco conhecido, comentado no `.env.example`): mover as chamadas ao Gemini para uma Edge Function e remover a variável do cliente. Belvo/Stripe/Upstash/OneSignal/OpenAI, se voltarem, devem viver só em Edge Functions.
-- `geminiService` lê `VITE_GEMINI_API_KEY` (B7).
+- `VITE_OPENROUTER_API_KEY` (token de desenvolvimento no `.env.example`, será revogado e rotacionado antes do deploy) continua exposta no bundle (risco conhecido, comentado no `.env.example`): mover as chamadas ao LLM para uma Edge Function e remover a variável do cliente. Belvo/Stripe/Upstash/OneSignal/OpenAI, se voltarem, devem viver só em Edge Functions.
+- `aiService` (provedor OpenRouter) lê `VITE_OPENROUTER_API_KEY` (B7, antes `VITE_GEMINI_API_KEY`).
 - Modo real: as gravações usam o `user_id` da sessão (B6). Categorias gravam `budget_limit`.
 
 ## 7. Pendências de banco (modo real)
