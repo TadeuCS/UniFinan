@@ -20,9 +20,11 @@ const mapTransactionFromDB = (t: any): Transaction => ({
     installmentCurrent: t.installment_current,
     installmentTotal: t.installment_total,
     goalId: t.goal_id,
-    // Opcional: so existe se a coluna `to_account_id` foi criada no banco (ver CONTRATO-2L.md).
+    // Colunas da migracao supabase/migrations/20261117000000_*.sql (ausentes em bancos antigos: ficam undefined).
     toAccountId: t.to_account_id || undefined,
-    parentTransactionId: t.parent_transaction_id || undefined
+    parentTransactionId: t.parent_transaction_id || undefined,
+    invoiceCardId: t.invoice_card_id || undefined,
+    settledBills: t.settled_bills || undefined
 });
 
 const mapAccountFromDB = (a: any): Account => ({
@@ -126,7 +128,12 @@ export const databaseService = {
           frequency: t.frequency,
           installment_current: t.installmentCurrent,
           installment_total: t.installmentTotal,
-          goal_id: t.goalId
+          goal_id: t.goalId,
+          // `undefined` nao vai no JSON: so grava se o campo existe (exige a migracao aplicada)
+          to_account_id: t.toAccountId,
+          parent_transaction_id: t.parentTransactionId,
+          invoice_card_id: t.invoiceCardId,
+          settled_bills: t.settledBills
       });
       if (error) console.error("DB Create Transaction Error", error);
   },
@@ -140,7 +147,11 @@ export const databaseService = {
           status: t.status,
           category_id: t.categoryId,
           account_id: t.accountId,
-          credit_card_id: t.creditCardId
+          credit_card_id: t.creditCardId,
+          to_account_id: t.toAccountId,
+          parent_transaction_id: t.parentTransactionId,
+          invoice_card_id: t.invoiceCardId,
+          settled_bills: t.settledBills
       }).eq('id', t.id);
       if (error) console.error("DB Update Transaction Error", error);
   },
