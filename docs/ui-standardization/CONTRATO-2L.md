@@ -107,10 +107,9 @@ Substituir nas telas: `new Date().toISOString().split('T')[0]` por `toLocalISODa
 - `geminiService` lê `VITE_GEMINI_API_KEY` (B7).
 - Modo real: as gravações usam o `user_id` da sessão (B6). Categorias gravam `budget_limit`.
 
-## 7. Pendências de banco (modo real)
+## 7. Banco (modo real)
 
-- `transactions.to_account_id` e `transactions.parent_transaction_id` **não** são gravadas (colunas podem não existir). O saldo do destino é persistido via `accounts`, mas ao recarregar a transferência perde o destino e a série perde o agrupamento até existir migração (`ALTER TABLE transactions ADD COLUMN to_account_id uuid, ADD COLUMN parent_transaction_id uuid;` e incluir nos inserts de `databaseService`).
-- `invoiceCardId` também não é gravada; em dados do banco o cartão da fatura é inferido pela descrição `"Fatura <nome>"`.
+Migração pronta em `supabase/migrations/20261117000000_transactions_extra_columns.sql` (colunas nulas `to_account_id`, `parent_transaction_id`, `invoice_card_id`, `settled_bills`). `databaseService` lê e grava esses campos. **Aplicar a migração ANTES de publicar este código:** sem as colunas, o PostgREST rejeita inserts/updates que levam os campos novos (só quando o valor existe: transferência, série, fatura, pagamento). Ainda não aplicada em nenhum projeto (nenhum projeto Supabase do UniFinan identificado).
 
 ## 8. Não coberto pela 2L
 
