@@ -45,7 +45,7 @@ create table public.goals (
   target_amount numeric(14,2) not null default 0,
   current_amount numeric(14,2) not null default 0,
   monthly_contribution numeric(14,2) not null default 0,
-  deadline date,
+  deadline timestamptz,
   icon text,
   created_at timestamptz not null default now()
 );
@@ -55,7 +55,7 @@ create table public.transactions (
   user_id uuid not null references auth.users(id) on delete cascade,
   description text not null,
   amount numeric(14,2) not null,
-  date date not null,
+  date timestamptz not null,
   type text not null check (type in ('EXPENSE','INCOME','TRANSFER')),
   status text not null default 'PENDING' check (status in ('PENDING','COMPLETED')),
   category_id text,
