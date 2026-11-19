@@ -109,7 +109,7 @@ Substituir nas telas: `new Date().toISOString().split('T')[0]` por `toLocalISODa
 
 ## 7. Banco (modo real)
 
-Migração pronta em `supabase/migrations/20261117000000_transactions_extra_columns.sql` (colunas nulas `to_account_id`, `parent_transaction_id`, `invoice_card_id`, `settled_bills`). `databaseService` lê e grava esses campos. **Aplicar a migração ANTES de publicar este código:** sem as colunas, o PostgREST rejeita inserts/updates que levam os campos novos (só quando o valor existe: transferência, série, fatura, pagamento). Ainda não aplicada em nenhum projeto (nenhum projeto Supabase do UniFinan identificado).
+Migração pronta em `supabase/migrations/20261117000000_transactions_extra_columns.sql` (colunas nulas `to_account_id`, `parent_transaction_id`, `invoice_card_id`, `settled_bills`). `databaseService` lê e grava esses campos. **Aplicar a migração ANTES de publicar este código:** sem as colunas, o PostgREST rejeita inserts/updates que levam os campos novos (só quando o valor existe: transferência, série, fatura, pagamento). Aplicada em 2026-11-19 no projeto `UniFinan` (olpvhrcemasgvycddjoq), depois de `20261116000000_base_schema.sql`.
 
 ## 8. Não coberto pela 2L
 
