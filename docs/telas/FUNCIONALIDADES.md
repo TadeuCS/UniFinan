@@ -1,6 +1,6 @@
 # Funcionalidades de ponta a ponta
 
-Estado no `main` `c28c08f`. Status: **ok** = funciona; **parcial** = funciona com lacunas (descritas); **depende de chave** = precisa de `VITE_GEMINI_API_KEY` no cliente (risco R1, ver [README.md](README.md)); **inexistente** = só há estado ou código sem UI. "Modo real" = Supabase; "demo" = `localStorage`. A coluna e2e cita o spec em `e2e/` (todos rodam em modo demo).
+Estado no `main` `c28c08f`. Status: **ok** = funciona; **parcial** = funciona com lacunas (descritas); **depende de chave** = precisa de `VITE_OPENROUTER_API_KEY` no cliente (risco R1, ver [README.md](README.md)); **inexistente** = só há estado ou código sem UI. "Modo real" = Supabase; "demo" = `localStorage`. A coluna e2e cita o spec em `e2e/` (todos rodam em modo demo).
 
 | # | Funcionalidade | Telas | Status | Resumo e e2e |
 |---|---|---|---|---|
@@ -16,7 +16,7 @@ Estado no `main` `c28c08f`. Status: **ok** = funciona; **parcial** = funciona co
 | 10 | Compra no cartão | `/new-transaction` (select Conta/Cartão) | ok | `creditCardId`; nunca altera saldo; entra na fatura aberta; despesa no dia da compra. `transaction-form.spec.ts`, `credit-cards.spec.ts`. |
 | 11 | Editar transação | `/transactions` → `/edit-transaction/:id`; modal em `/edit-credit-card/:id` | ok | Reverte o efeito antigo e aplica o novo no saldo; formulário preenchido uma vez por id. `transaction-form.spec.ts`. |
 | 12 | **Excluir transação, com escolha de série** | `/edit-transaction/:id` | ok | Confirmação; em parcelado/fixo escolhe "Só esta" ou "Toda a série (N)"; reverte saldo, meta e reabre faturas de pagamento. `transaction-form.spec.ts` (excluir; a escolha de série sem teste dedicado). No modo real, a série perde o agrupamento ao recarregar (migração SQL pendente, R2). |
-| 13 | **Scan de cupom com IA** | `/new-transaction` (botão do cabeçalho; `?scan=true`) | depende de chave | Gemini preenche valor, data, descrição e categoria; só por gesto do usuário; falha → "Não foi possível ler a nota...". Sem e2e do caminho de sucesso. |
+| 13 | **Scan de cupom com IA** | `/new-transaction` (botão do cabeçalho; `?scan=true`) | depende de chave | IA preenche valor, data, descrição e categoria; só por gesto do usuário; falha → "Não foi possível ler a nota...". Sem e2e do caminho de sucesso. |
 | 14 | **Importar fatura por PDF** | `/import-invoice` | depende de chave | Escolhe o cartão e o PDF (até 10 MB), IA extrai os itens, revisão com seleção/edição e aviso "Já lançado", importa como compras no cartão. Sem chave: erro claro, nada é criado. `invoice-import.spec.ts` (sem chave). Pendências: README, N6. |
 | 15 | Extrato com busca e filtros | `/transactions` | ok | Busca, chips de tipo, período (mês, "Ver tudo", De/Até), status, categoria, conta, faixa de valor; totais do período. `transactions.spec.ts`. |
 | 16 | Dashboard mensal | `/` | ok | Saldo previsto ou realizado, "Disponível hoje", entradas, saídas, resultado; sem dupla contagem de cartão; transferência não é despesa. `dashboard.spec.ts`. |
@@ -34,7 +34,7 @@ Estado no `main` `c28c08f`. Status: **ok** = funciona; **parcial** = funciona co
 | 28 | **Metas** (criar, editar, excluir) | `/goals` | ok | Admin cria, edita e exclui; simulação "N meses"; membro só vê e guarda. `goals.spec.ts` (criar e aporte; editar/excluir sem teste dedicado). |
 | 29 | **Aporte em meta** | `/goals` (modal "Guardar dinheiro") | ok | Transferência da origem para o destino, soma na meta, não é despesa; excluir o aporte devolve à meta. `goals.spec.ts`. |
 | 30 | **Conquistas derivadas** | `/gamification`, sidebar, widget | ok | Pontos (+10 por operação, 0 em ajuste de saldo), nível (1000 pontos), sequência e 3 conquistas calculados dos dados. `gamification.spec.ts`. |
-| 31 | Recompensa sugerida por IA | `/gamification` | depende de chave | Gemini; erro vira mensagem, sem persistir o texto de erro. `gamification.spec.ts` (sem chave). |
+| 31 | Recompensa sugerida por IA | `/gamification` | depende de chave | IA (OpenRouter); erro vira mensagem, sem persistir o texto de erro. `gamification.spec.ts` (sem chave). |
 | 32 | Relatórios | `/reports` | ok | Mês ou ano, anos dinâmicos, fluxo e despesas por categoria. `management.spec.ts`. |
 | 33 | **Convite de membros** | `/members` → `/login?invite=` | parcial | Gera link (5 min) e código de 6 dígitos, copiar, WhatsApp; aceite com e-mail e (se expirado) código. **Só no `localStorage` do navegador do admin**; sem persistência no modo real (R3). `management.spec.ts`, `auth.spec.ts`. |
 | 34 | Permissões por membro | `/members`, nav, atalhos | parcial | `canManageTransactions` só esconde atalhos; `canViewReports` sem efeito; sem UI de edição (R10). |
@@ -59,4 +59,4 @@ Estado no `main` `c28c08f`. Status: **ok** = funciona; **parcial** = funciona co
 
 ## Segurança: segredos no bundle
 
-Todo `VITE_*` é inlinado no JavaScript do navegador. Estado atual: `.env.example` e `src/shared/config/env.ts` só definem `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_GEMINI_API_KEY`, `VITE_IS_DEMO_MODE` e `VITE_SKIP_LOGIN`. Os serviços Belvo, OneSignal e OpenAI e as variáveis de Stripe e Upstash foram removidos do cliente no PR #3. **A chave do Gemini continua exposta** (README, R1): mover as chamadas para uma Edge Function e remover a variável do cliente; até lá, usar chave restrita por domínio e cota. Nenhum valor real de chave aparece neste repositório.
+Todo `VITE_*` é inlinado no JavaScript do navegador. Estado atual: `.env.example` e `src/shared/config/env.ts` só definem `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_OPENROUTER_API_KEY`, `VITE_IS_DEMO_MODE` e `VITE_SKIP_LOGIN`. Os serviços Belvo, OneSignal e OpenAI e as variáveis de Stripe e Upstash foram removidos do cliente no PR #3. **A chave do Gemini continua exposta** (README, R1): mover as chamadas para uma Edge Function e remover a variável do cliente; até lá, usar chave restrita por domínio e cota. Nenhum valor real de chave aparece neste repositório.

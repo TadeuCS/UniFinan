@@ -34,7 +34,7 @@ Texto "<descrição> será excluída e o saldo será ajustado." (+ "As faturas p
 |---|---|
 | Edição de id inexistente | Tela "Transação não encontrada" ("Ela pode ter sido excluída.") com botão "Ir para o extrato". |
 | Validação | Erros por campo com ícone + texto (`aria-invalid`/`aria-describedby`): valor > 0; conta (ou cartão); origem e destino diferentes; categoria; data real. |
-| Leitura de cupom | "Lendo o cupom…" (`role=status`); falha: "Não foi possível ler a nota. Digite os dados manualmente." (`role=alert`). Sem chave Gemini também cai nessa mensagem. |
+| Leitura de cupom | "Lendo o cupom…" (`role=status`); falha: "Não foi possível ler a nota. Digite os dados manualmente." (`role=alert`). Sem chave OpenRouter também cai nessa mensagem. |
 
 ## Regras de negócio
 
@@ -48,7 +48,7 @@ Texto "<descrição> será excluída e o saldo será ajustado." (+ "As faturas p
 
 ## Dados
 
-Lê `categories`, `accounts`, `creditCards`, `transactions`. Escreve via `addTransaction`, `addTransfer`, `updateTransaction`, `deleteTransaction`, `addCategory`. Externo: `analyzeReceiptImage` (Gemini; exige `VITE_GEMINI_API_KEY`).
+Lê `categories`, `accounts`, `creditCards`, `transactions`. Escreve via `addTransaction`, `addTransfer`, `updateTransaction`, `deleteTransaction`, `addCategory`. Externo: `analyzeReceiptImage` (Gemini; exige `VITE_OPENROUTER_API_KEY`).
 
 ## Permissões
 
@@ -60,6 +60,6 @@ O botão FAB, o do header e os Quick Actions somem sem `canManageTransactions`, 
 
 ## Problemas conhecidos
 
-- Leitura de cupom depende de chave Gemini no cliente (README, R1); sem teste e2e do caminho de sucesso.
+- Leitura de cupom depende de chave OpenRouter no cliente (README, R1); caminho de sucesso e erros cobertos em `e2e/llm.spec.ts`.
 - `mimeType` vem do arquivo (`file.type`), padrão `image/jpeg`.
 - Em edição de pagamento de fatura já efetivado, mudar o valor não rebaixa nem reabre faturas (README, N10).

@@ -33,6 +33,8 @@ export default defineConfig({
     env: {
       VITE_IS_DEMO_MODE: 'true',
       VITE_SKIP_LOGIN: 'true',
+      // chave fake: os testes interceptam openrouter.ai e nunca chamam a API real
+      VITE_OPENROUTER_API_KEY: 'sk-or-test',
       // evita ENOSPC (limite de inotify) quando varios agentes/vites rodam em paralelo
       CHOKIDAR_USEPOLLING: 'true',
       CHOKIDAR_INTERVAL: '1000',

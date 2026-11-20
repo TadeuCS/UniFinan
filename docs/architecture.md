@@ -10,7 +10,7 @@ O aplicativo é construído como uma **Single Page Application (SPA)** utilizand
 - **Ícones**: Google Material Symbols
 - **Gráficos**: Recharts
 - **Roteamento**: React Router v6/v7 (HashRouter)
-- **IA Generativa**: Google GenAI SDK (Gemini 2.5 Flash)
+- **IA Generativa**: Camada LLM agnóstica (`src/shared/api/llm`), hoje OpenRouter (padrão `google/gemini-2.5-flash`)
 - **Build Tool**: Vite 5.4.21
 - **Code Quality**: ESLint + TypeScript + React plugins
 - **Internacionalização**: i18next
@@ -53,7 +53,7 @@ src/
 │
 └── shared/                       # 🔧 Camada Compartilhada
     ├── api/                     # Serviços de API
-    │   └── geminiService.ts     # Integração com Gemini AI
+    │   └── aiService.ts + llm/    # IA via provedor LLM (OpenRouter)
     ├── config/                  # Configurações e constantes
     │   ├── constants.ts         # Dados mockados
     │   └── env.ts               # Variáveis de ambiente
@@ -168,4 +168,4 @@ Para a migração para **Supabase**:
 ## 6. Padrões de Código (SOLID no Frontend)
 *   **Single Responsibility**: Componentes de UI (`Button`) não contêm lógica de negócio. Componentes de View (`Dashboard`) orquestram os dados.
 *   **Interface Segregation**: As interfaces em `types.ts` são granulares.
-*   **Dependency Inversion**: O `geminiService` é injetado/chamado pelos componentes, facilitando a substituição por outro provedor de IA se necessário.
+*   **Dependency Inversion**: O `aiService` é injetado/chamado pelos componentes, facilitando a substituição por outro provedor de IA se necessário.

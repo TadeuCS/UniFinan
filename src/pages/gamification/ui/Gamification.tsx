@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useApp } from '@app/providers/AppProvider';
 import { Icon, Button, Badge, Card } from '@shared/ui';
 import { useMoney } from '@shared/hooks/useMoney';
-import { getGamificationAdvice } from '@shared/api/geminiService';
+import { getGamificationAdvice } from '@shared/api/aiService';
 import { POINTS_PER_LEVEL, isInvoiceSettlement, isAdjustment } from '@shared/lib/finance';
 import { dayOf, monthRange, parseLocalDate } from '@shared/lib/date';
 
@@ -105,7 +105,7 @@ export const Gamification: React.FC = () => {
             {gamification.suggestedReward || 'Peça uma sugestão de pequeno mimo com base no seu progresso.'}
           </p>
           <p className="text-xs text-slate-600 dark:text-slate-400">
-            Gerada por IA (Gemini) a partir de um resumo: total em investimentos, progresso das metas e pontos.
+            Gerada por IA a partir de um resumo: total em investimentos, progresso das metas e pontos.
           </p>
           {aiError && <p role="alert" className="text-sm text-danger-700 dark:text-danger-400">{aiError}</p>}
           <Button variant="secondary" onClick={handleAskAI} disabled={loadingAI}>

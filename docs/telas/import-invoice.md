@@ -1,14 +1,14 @@
 # `/import-invoice` — Importar fatura (PDF)
 
-Arquivo: `src/pages/transactions/ui/InvoiceImport.tsx` · Serviço: `src/shared/api/geminiService.ts` (`extractInvoiceFromPdf`) · Acesso: privada · Sem header nem nav inferior.
+Arquivo: `src/pages/transactions/ui/InvoiceImport.tsx` · Serviço: `src/shared/api/aiService.ts` (`extractInvoiceFromPdf`) · Acesso: privada · Sem header nem nav inferior.
 
 ## Objetivo
 
-Ler o PDF da fatura de um cartão por IA (Gemini), revisar os itens e lançá-los como compras no cartão.
+Ler o PDF da fatura de um cartão por IA, revisar os itens e lançá-los como compras no cartão.
 
 ## Pré-requisito
 
-**`VITE_GEMINI_API_KEY` no cliente** (risco R1, ver README). Sem a chave, "Ler fatura" mostra "A leitura por IA não está configurada neste ambiente." e **nenhum lançamento é criado**.
+**`VITE_OPENROUTER_API_KEY` no cliente** (risco R1, ver README). Sem a chave, "Ler fatura" mostra "A leitura por IA não está configurada neste ambiente." e **nenhum lançamento é criado**.
 
 ## Elementos (ordem)
 
@@ -45,7 +45,7 @@ Cabeçalho: "Voltar" (no passo 2 volta ao passo 1; no passo 1, `navigate(-1)`), 
 
 ## Dados
 
-Lê `categories`, `creditCards`, `transactions`. Escreve via `addTransaction`. Externo: Gemini (`gemini-2.5-flash`) com o PDF em base64.
+Lê `categories`, `creditCards`, `transactions`. Escreve via `addTransaction`. Externo: OpenRouter (`VITE_LLM_MODEL`, padrão `google/gemini-2.5-flash`) com o PDF em base64.
 
 ## Cobertura e2e
 

@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '@app/providers/AppProvider';
 import { Button, Icon, IconButton, Input, Modal, Select, Switch, CategorySelector, SegmentedControl } from '@shared/ui';
 import { RecurrenceFrequency, TransactionType, TransactionOptions, TransactionStatus } from '@shared/types';
-import { analyzeReceiptImage } from '@shared/api/geminiService';
+import { analyzeReceiptImage } from '@shared/api/aiService';
 import { useMoney } from '@shared/hooks';
 import { dayOf, localDateToStorageISO, parseLocalDate, toLocalISODate } from '@shared/lib/date';
 import { isInvoicePayment, round2 } from '@shared/lib/finance';

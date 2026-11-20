@@ -1,2 +1,2 @@
 export { databaseService } from './databaseService';
-export { analyzeReceiptImage, analyzeInvoicePDF, getGamificationAdvice } from './geminiService';
+export { analyzeReceiptImage, analyzeInvoicePDF, getGamificationAdvice } from './aiService';
