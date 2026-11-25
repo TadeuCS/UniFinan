@@ -102,7 +102,11 @@ export const databaseService = {
             transactions: (txs.data || []).map(mapTransactionFromDB),
             accounts: (accs.data || []).map(mapAccountFromDB),
             creditCards: (cards.data || []).map(mapCardFromDB),
-            categories: (cats.data || []).length > 0 ? (cats.data || []).map(mapCategoryFromDB) : DEFAULT_CATEGORIES,
+            // Padrao do app (ids c1..c6, sem linha no banco) sempre presentes + categorias do usuario.
+            categories: [
+                ...DEFAULT_CATEGORIES,
+                ...(cats.data || []).map(mapCategoryFromDB).filter(c => !DEFAULT_CATEGORIES.some(d => d.id === c.id))
+            ],
             goals: (goals.data || []).map(mapGoalFromDB)
         };
     } catch (error) {
