@@ -19,8 +19,10 @@ test.describe('Robustez: falha de gravacao no banco', () => {
     await failTransactionInserts(page);
     // sem assert de URL: um fix valido pode manter o usuario no formulario ao falhar
     await go(page, '/new-transaction');
+    const insert = page.waitForResponse((r) => r.request().method() === 'POST' && /\/rest\/v1\/transactions(\?|$)/.test(r.url()));
     await fillAndSubmitTransaction(page, { amount: '100', description: 'Nao gravou' });
-    // o insert sai depois da navegacao: so desliga a falha depois que ele foi recusado
+    // so desliga a falha depois que o insert foi recusado (e espera o resto das gravacoes)
+    await insert;
     await settle(page);
     await page.unroute(/\/rest\/v1\/transactions(\?|$)/);
     await reload(page);
