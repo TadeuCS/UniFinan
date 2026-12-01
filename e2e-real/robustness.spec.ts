@@ -17,7 +17,9 @@ test.describe('Robustez: falha de gravacao no banco', () => {
     test.fail(true, 'BUG-R5: saldo debitado no banco sem a transacao correspondente');
     await createAccount(page, 'Conta Falha', '1000');
     await failTransactionInserts(page);
-    await createTransaction(page, { amount: '100', description: 'Nao gravou' });
+    // sem assert de URL: um fix valido pode manter o usuario no formulario ao falhar
+    await go(page, '/new-transaction');
+    await fillAndSubmitTransaction(page, { amount: '100', description: 'Nao gravou' });
     // o insert sai depois da navegacao: so desliga a falha depois que ele foi recusado
     await settle(page);
     await page.unroute(/\/rest\/v1\/transactions(\?|$)/);
@@ -38,9 +40,19 @@ test.describe('Robustez: falha de gravacao no banco', () => {
     await failTransactionInserts(page);
     await go(page, '/new-transaction');
     await fillAndSubmitTransaction(page, { amount: '100', description: 'Sem aviso' });
-    await expect(
-      page.getByRole('alert').or(page.getByRole('status')).filter({ hasText: /erro|falha|não foi possível|tente novamente/i }),
-    ).toBeVisible({ timeout: 5_000 });
+    const errorText = /erro|falha|não foi possível|tente novamente/i;
+    // aceita aviso no DOM (alert/status) ou dialogo nativo (alert())
+    const dialog = page.waitForEvent('dialog', { timeout: 5_000 }).then(async (d) => {
+      const msg = d.message();
+      await d.dismiss();
+      if (!errorText.test(msg)) throw new Error(`dialogo sem mensagem de erro: ${msg}`);
+    });
+    const dom = expect(page.getByRole('alert').or(page.getByRole('status')).filter({ hasText: errorText })).toBeVisible({
+      timeout: 5_000,
+    });
+    // primeiro que confirmar o aviso vence; so falha se os dois falharem
+    const settled = await Promise.allSettled([dialog, dom]);
+    if (settled.every((r) => r.status === 'rejected')) throw new Error('nenhum aviso de erro (DOM ou dialogo) em 5 s');
   });
 
   // BUG-R7: o saldo e calculado no navegador e gravado como valor absoluto; a 2a sessao (celular + computador)

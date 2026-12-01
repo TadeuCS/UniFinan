@@ -16,8 +16,10 @@ test.describe('Infra: migracoes', () => {
       .toLowerCase();
     const tables = [...sql.matchAll(/create table (?:if not exists )?public\.(\w+)/g)].map((m) => m[1]);
     expect(tables.length).toBeGreaterThan(0);
+    // grant em massa no schema (padrao do Supabase) cobre todas as tabelas
+    if (/grant[^;]*\b(select|all)\b[^;]*on all tables in schema public[^;]*to[^;]*\bauthenticated\b/.test(sql)) return;
     const missing = tables.filter(
-      (t) => !new RegExp(`grant[^;]*\\b(select|all)\\b[^;]*on[^;]*public\\.${t}\\b[^;]*to[^;]*\\bauthenticated\\b`).test(sql),
+      (t) => !new RegExp(`grant[^;]*\\b(select|all)\\b[^;]*on[^;]*(?:public\\.)?${t}\\b[^;]*to[^;]*\\bauthenticated\\b`).test(sql),
     );
     expect(missing, 'tabelas sem GRANT para authenticated').toEqual([]);
   });

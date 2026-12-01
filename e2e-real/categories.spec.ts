@@ -64,7 +64,9 @@ test.describe('Categorias e orcamentos (modo real)', () => {
     test.fail(true, 'BUG-R4: edicao de categoria padrao some apos F5 sem aviso');
     await go(page, '/categories');
     const edit = page.getByRole('button', { name: 'Editar categoria Lazer' });
-    await expect(edit).toBeVisible();
+    await expect(page.getByText('Lazer', { exact: true }).first()).toBeVisible();
+    // fix valido alternativo: a tela nao oferece editar categoria padrao
+    if ((await edit.count()) === 0) return;
     await edit.click();
     const dialog = page.getByRole('dialog', { name: 'Editar categoria' });
     await dialog.getByLabel('Nome').fill('Diversao Real');

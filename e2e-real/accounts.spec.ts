@@ -24,7 +24,7 @@ test.describe('Contas (modo real)', () => {
     await expectAccountBalance(page, 'Editada Real', '350,25');
     await reload(page);
     await expectAccountBalance(page, 'Editada Real', '350,25');
-    await expect(accountLink(page, 'Editar Real$')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Editar Real/ })).toHaveCount(0);
 
     const acc = await db.account(user.id, 'Editada Real');
     expect(Number(acc!.balance)).toBe(350.25);
