@@ -130,3 +130,8 @@ CHECKPOINT.md
 # Playwright
 test-results/
 playwright-report/
+
+# Playwright (modo real)
+test-results-real/
+playwright-report-real/
+dist-e2e-real/
