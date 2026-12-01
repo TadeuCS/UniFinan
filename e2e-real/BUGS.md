@@ -5,17 +5,18 @@ Cada bug tem um teste marcado com `test.fail()` e o comentário `// BUG-R<n>`: a
 teste passa a falhar ("Expected to fail, but passed") quando o fix entrar. Nesse momento, remova o `test.fail()`.
 Todos foram reproduzidos de forma determinística (o teste roda nos projetos mobile e desktop, 2 execuções seguidas).
 
-| Bug | Severidade | Título |
-|---|---|---|
-| BUG-R1 | alta | Compras feitas no dia do fechamento ficam fora de qualquer fatura |
-| BUG-R2 | alta | Migrações não concedem acesso às tabelas: banco novo nega tudo ao app |
-| BUG-R3 | alta | Excluir conta não apaga os lançamentos no banco; eles voltam após F5 |
-| BUG-R4 | média | Editar categoria padrão parece salvar, mas a alteração some após F5 |
-| BUG-R5 | crítica | Falha ao gravar a transação deixa o saldo debitado sem lançamento |
-| BUG-R6 | alta | Falhas de gravação no banco são silenciosas |
-| BUG-R7 | alta | Duas sessões abertas: a segunda sobrescreve o saldo gravado pela primeira |
+| Bug | Severidade | Título | Issue |
+|---|---|---|---|
+| BUG-R1 | alta | Compras feitas no dia do fechamento ficam fora de qualquer fatura | #19 |
+| BUG-R2 | alta | Migrações não concedem acesso às tabelas: banco novo nega tudo ao app | #20 |
+| BUG-R3 | alta | Excluir conta não apaga os lançamentos no banco; eles voltam após F5 | #21 |
+| BUG-R4 | média | Editar categoria padrão parece salvar, mas a alteração some após F5 | #24 |
+| BUG-R5 | crítica | Falha ao gravar a transação deixa o saldo debitado sem lançamento | #18 |
+| BUG-R6 | alta | Falhas de gravação no banco são silenciosas | #22 |
+| BUG-R7 | alta | Duas sessões abertas: a segunda sobrescreve o saldo gravado pela primeira | #23 |
 
 ### BUG-R1: Compras feitas no dia do fechamento ficam fora de qualquer fatura
+- Issue: #19
 - Severidade: alta
 - Tela/rota: `/cards` (Fatura atual), `/edit-credit-card/:id` (Fatura), fechamento automático
 - Passos: cartão com fechamento dia 10 e vencimento dia 20; no dia 10, lançar duas compras no cartão (R$ 100 e R$ 200) com data de hoje; F5.
@@ -26,6 +27,7 @@ Todos foram reproduzidos de forma determinística (o teste roda nos projetos mob
 - Branch sugerida: `hotfix/fatura-dia-fechamento`
 
 ### BUG-R2: Migrações não concedem acesso às tabelas: banco novo nega tudo ao app
+- Issue: #20
 - Severidade: alta
 - Tela/rota: todas (modo real)
 - Passos: `supabase start` (ou `db reset`, ou projeto novo) aplicando `supabase/migrations`; entrar no app e criar uma conta; F5.
@@ -36,6 +38,7 @@ Todos foram reproduzidos de forma determinística (o teste roda nos projetos mob
 - Branch sugerida: `hotfix/migracao-grants`
 
 ### BUG-R3: Excluir conta não apaga os lançamentos no banco; eles voltam após F5
+- Issue: #21
 - Severidade: alta
 - Tela/rota: `/edit-account/:id` > Editar > Excluir conta
 - Passos: criar contas "Fica" e "Some"; lançar despesa de R$ 80 em "Some"; excluir "Some"; F5; abrir o extrato.
@@ -46,6 +49,7 @@ Todos foram reproduzidos de forma determinística (o teste roda nos projetos mob
 - Branch sugerida: `hotfix/excluir-conta-lancamentos`
 
 ### BUG-R4: Editar categoria padrão parece salvar, mas a alteração some após F5
+- Issue: #24
 - Severidade: média
 - Tela/rota: `/categories` > "Editar categoria Lazer"
 - Passos: renomear a categoria padrão "Lazer" para "Diversão"; salvar (a lista mostra o novo nome); F5.
@@ -56,6 +60,7 @@ Todos foram reproduzidos de forma determinística (o teste roda nos projetos mob
 - Branch sugerida: `hotfix/categoria-padrao-edicao`
 
 ### BUG-R5: Falha ao gravar a transação deixa o saldo debitado sem lançamento
+- Issue: #18
 - Severidade: crítica
 - Tela/rota: `/new-transaction` (qualquer gravação de transação)
 - Passos: conta com R$ 1.000; o banco recusa o `POST /rest/v1/transactions` (500, simulado com `page.route`); lançar despesa de R$ 100; F5.
@@ -66,6 +71,7 @@ Todos foram reproduzidos de forma determinística (o teste roda nos projetos mob
 - Branch sugerida: `hotfix/gravacao-atomica-saldo`
 
 ### BUG-R6: Falhas de gravação no banco são silenciosas
+- Issue: #22
 - Severidade: alta
 - Tela/rota: todas as gravações do modo real
 - Passos: o banco recusa a gravação (500); lançar uma despesa.
@@ -76,6 +82,7 @@ Todos foram reproduzidos de forma determinística (o teste roda nos projetos mob
 - Branch sugerida: `hotfix/erros-de-gravacao-visiveis`
 
 ### BUG-R7: Duas sessões abertas: a segunda sobrescreve o saldo gravado pela primeira
+- Issue: #23
 - Severidade: alta
 - Tela/rota: `/new-transaction` com o app aberto em dois dispositivos/abas (celular + computador, casal na mesma conta)
 - Passos: conta com R$ 1.000 aberta nas sessões A e B; em A lançar despesa de R$ 100; em B (sem recarregar) lançar despesa de R$ 50; F5.
