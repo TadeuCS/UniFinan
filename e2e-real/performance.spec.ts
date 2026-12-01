@@ -22,6 +22,12 @@ test.describe('Performance (local)', () => {
     });
     await injectSession(page, user.session);
 
+    // aquecimento: no dev server a 1a carga inclui a compilacao sob demanda do Vite (ruido, nao tempo do app)
+    await page.goto('/', { waitUntil: 'commit' });
+    await waitReady(page);
+    await expect(page.getByRole('region', { name: 'Saldo do mês' })).toBeVisible();
+    txFetches = 0;
+
     let t0 = Date.now();
     await page.goto('/', { waitUntil: 'commit' });
     await waitReady(page);
